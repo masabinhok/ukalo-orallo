@@ -16,7 +16,7 @@ export class Story {
     this.shops = SHOPS.map((s) => ({ ...s, ...this.#corner(s.x, s.z) }));
     this.depots = DEPOTS.map(([x, z]) => this.#corner(x, z));
     this.hideouts = HIDEOUTS.map(([x, z], i) => ({ i, ...this.#corner(x, z), people: null }));
-    this.say = null; this.guide = null; this.timer = 0;
+    this.say = null; this.guide = null; this.waypoint = null; this.timer = 0;
     // One soft shaft of light per marked place.
     this.shafts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.75, 0.75, 1, 24, 1, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
@@ -207,9 +207,16 @@ export class Story {
     this.#guide(p);
   }
 
+  /** Where the story goes on. */
+  get goal() { return this.target ?? (!this.active && this.next ? this.contacts[this.next.from] : null); }
+
+  /** A place picked on the map; it comes before the story until the player gets there. */
+  setWaypoint(p) { this.waypoint = p && { x: p.x, z: p.z }; this.guide = null; this.wait = 0; this.#guide(this.world.position); }
+
   /** The way along the streets to what matters now. */
   #guide(p) {
-    const goal = this.target ?? (!this.active && this.next ? this.contacts[this.next.from] : null);
+    if (this.waypoint && flat(this.waypoint, p) < 14) { this.waypoint = null; this.guide = null; this.wait = 0; this.world.game.hud.toast('You have arrived'); }
+    const goal = this.waypoint ?? this.goal;
     if (!goal || flat(goal, p) < 7) { this.guide = goal ? { goal, path: [] } : null; return; }
     const g = this.guide, off = !g?.path.length || Math.min(...g.path.slice(0, 40).map((n) => flat(n, p))) > 22 || flat(g.end, goal) > 30;
     if (off && (this.wait = (this.wait ?? 0) - 0.5) <= 0) {
@@ -242,7 +249,8 @@ export class Story {
     const p = this.world.position, { terrain } = this.world.game.level, mesh = this.shafts;
     let n = 0;
     const put = (q, r, g, b, h) => { const d = flat(q, p); if (n < 24 && d < 260) { const k = 0.12 + 0.5 * Math.min(1, Math.max(0, (d - 3) / 12)); r *= k; g *= k; b *= k; mesh.setMatrixAt(n, this.m.makeScale(1, h, 1).setPosition(q.x, terrain.heightAt(q.x, q.z), q.z)); mesh.instanceColor.setXYZ(n++, r, g, b); } };
-    if (this.guide && !this.foes && !this.runner) put(this.guide.goal, 1.1, 0.62, 0.05, 9);
+    if (this.goal && !this.foes && !this.runner) put(this.goal, 1.1, 0.62, 0.05, 9);
+    if (this.waypoint) put(this.waypoint, 1.1, 0.62, 0.05, 9);
     for (const s of this.shops) if (flat(s, p) < 90) put(s, 0.3, 0.42, 0.6, 2.6);
     if (!this.active) for (const s of this.depots) if (flat(s, p) < 90) put(s, 0.3, 0.42, 0.6, 2.6);
     mesh.count = n;

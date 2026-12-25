@@ -1,18 +1,27 @@
 /** Actions the player can put on other keys. The arrow keys always work as well. */
 export const BINDABLE = {
   throttle: ['Accelerate', 'KeyW'], brake: ['Brake and reverse', 'KeyS'], left: ['Steer left', 'KeyA'], right: ['Steer right', 'KeyD'],
-  drift: ['Slide the rear wheel, jump', 'Space'], reset: ['Back to the road, reload', 'KeyR'], camera: ['Change camera', 'KeyV'], use: ['Get on or off, talk, enter', 'KeyE'], run: ['Run', 'ShiftLeft'], crouch: ['Crouch', 'KeyC'], weapon: ['Next weapon', 'KeyQ'], mute: ['Sound on or off', 'KeyM'],
+  drift: ['Slide the rear wheel, jump', 'Space'], reset: ['Back to the road, reload', 'KeyR'], camera: ['Change camera', 'KeyV'], use: ['Get on or off, talk, enter', 'KeyE'], run: ['Run', 'ShiftLeft'], crouch: ['Crouch', 'KeyC'], weapon: ['Next weapon', 'KeyQ'], horn: ['Horn', 'KeyH'], map: ['Map', 'KeyM'], mute: ['Sound on or off', 'KeyN'],
 };
 export const defaultKeys = () => Object.fromEntries(Object.entries(BINDABLE).map(([k, [, code]]) => [k, code]));
-const HELD = new Set(['throttle', 'brake', 'left', 'right', 'drift', 'run']);
+/** Saved keys from an older version: new actions get their key, and nobody ends up with two actions on one. */
+export function mendKeys(saved = {}) {
+  const wanted = defaultKeys(), keys = {}, free = (code) => !Object.values(keys).includes(code);
+  // The map took over M; whoever never chose another key for the sound finds it on N.
+  if (!saved.map && saved.mute === 'KeyM') saved = { ...saved, mute: undefined };
+  for (const k of Object.keys(BINDABLE)) if (saved[k]) keys[k] = saved[k];
+  for (const k of Object.keys(BINDABLE)) keys[k] ??= [wanted[k], ...'JKLUIOYTGBXZF'].map((c) => (c.length > 1 ? c : `Key${c}`)).find(free);
+  return keys;
+}
+const HELD = new Set(['throttle', 'brake', 'left', 'right', 'drift', 'run', 'horn']);
 const FIXED = { ArrowUp: 'throttle', ArrowDown: 'brake', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'pause', KeyP: 'pause' };
 export const RESERVED = new Set([...Object.keys(FIXED), 'Enter', 'Tab', 'MetaLeft', 'MetaRight']);
 export const keyName = (code) => code.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ').replace(/(Left|Right)$/, ' $1').replace(/^(Shift|Control|Alt) (Left|Right)$/, '$2 $1');
 
-const PAD_ACTIONS = { 3: 'camera', 2: 'reset', 9: 'pause', 1: 'use', 5: 'weapon', 11: 'crouch' }; // Y, X, Start, B, right shoulder, right stick
-const MENU_ACTIONS = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 0: 'press', 1: 'back' }; // D-pad, A and B, while a menu is open
+const PAD_ACTIONS = { 3: 'camera', 2: 'reset', 9: 'pause', 1: 'use', 5: 'weapon', 11: 'crouch', 8: 'map' }; // Y, X, Start, B, right shoulder, right stick, Back
+const MENU_ACTIONS = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 0: 'press', 1: 'back', 4: 'zoomOut', 5: 'zoomIn', 8: 'map' }; // D-pad, A, B and the shoulders, while a menu is open
 
-const NEUTRAL = { throttle: 0, brake: 0, steer: 0, drift: false, run: false, fire: false, aim: false, lookX: 0, lookY: 0, walk: 0 };
+const NEUTRAL = { throttle: 0, brake: 0, steer: 0, drift: false, run: false, horn: false, fire: false, aim: false, lookX: 0, lookY: 0, walk: 0 };
 
 /** Keyboard and gamepad. `script` can replace both, for the autopilot and tests. */
 export class Input {
@@ -82,6 +91,7 @@ export class Input {
     s.steer = (held.has('left') ? 1 : 0) - (held.has('right') ? 1 : 0);
     s.drift = held.has('drift');
     s.run = held.has('run');
+    s.horn = held.has('horn');
     const pad = navigator.getGamepads?.().find((p) => p?.mapping === 'standard');
     if (pad) {
       const x = pad.axes[0], dead = 0.12;
@@ -89,6 +99,7 @@ export class Input {
       s.throttle = Math.max(s.throttle, pad.buttons[7].value);
       s.brake = Math.max(s.brake, pad.buttons[6].value);
       s.drift ||= pad.buttons[0].pressed;
+      s.horn ||= pad.buttons[10].pressed;
       if (this.captures) {
         const stick = (v) => (Math.abs(v) > dead ? Math.sign(v) * ((Math.abs(v) - dead) / (1 - dead)) ** 1.7 : 0);
         s.lookX += stick(pad.axes[2]) * 0.052 * (this.settings.lookSpeed ?? 1);

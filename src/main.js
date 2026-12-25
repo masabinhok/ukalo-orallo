@@ -6,6 +6,7 @@ import { keyName } from './core/input.js';
 import { VEHICLES } from './vehicle/tuning.js';
 import { QUALITY, suggestQuality } from './core/quality.js';
 import { Shell } from './ui/shell.js';
+import { WorldMap } from './ui/worldMap.js';
 import './ui/style.css';
 
 // `?play` skips the menus; the automated checks use it together with `?autopilot`.
@@ -86,6 +87,8 @@ const shell = new Shell(ui, settings, {
   },
 });
 
+const map = new WorldMap(ui, () => game.setState('riding'));
+
 function fail(error) {
   console.error(error);
   shell.show('error', /webgl|context/i.test(error.message)
@@ -114,7 +117,8 @@ try {
     audio.setRiding(state === 'riding');
     game.hud.visible = state === 'riding';
     if (query.has('play') && state === 'finished') return;
-    if (state === 'paused') shell.show(game.shop ? 'shop' : 'pause', game.shop);
+    if (state === 'paused') { if (game.mapOpen) { map.show(game); if (!settings.knowsMap) { settings.knowsMap = true; saveSettings(settings); } } else shell.show(game.shop ? 'shop' : 'pause', game.shop); }
+    else map.hide();
     if (state === 'riding') shell.hide();
   });
   game.on('race', (event) => { if (event === 'go') audio.go(); else if (event === 'checkpoint') audio.checkpoint(); else audio.finish(); });
@@ -122,6 +126,7 @@ try {
   game.on('cue', (c) => audio.cue(c));
   game.on('mute', () => game.hud.toast(audio.toggleMute() ? 'Sound off' : 'Sound on'));
   game.on('menu', (a) => {
+    if (map.open) { if (a === 'back') game.setState('riding'); else map.menu(a); return; }
     if (a === 'press') shell.press();
     else if (a === 'back') shell.back();
     else if (a === 'left' || a === 'right') shell.adjust(a === 'right' ? 1 : -1);
@@ -131,6 +136,8 @@ try {
     if (frames++ > 1) window.__ready = true;
     if (frames % 20 === 0) near = shrineDistance();
     audio.update(dt, game.vehicle, game.vehicleId, near);
+    audio.horn(game.riding && game.honking && game.state === 'riding', game.vehicleId);
+    map.update(dt);
     if (game.level.birds && game.riding) audio.birds(dt, Math.abs(game.vehicle.speed));
     if (game.open && game.riding) audio.city(dt, game.open.day.dark, game.open.crowd.list.length); else if (audio.hum) audio.quietCity();
     const c = game.race?.state === 'countdown' && game.riding ? Math.ceil(game.race.countdown) : 0;

@@ -91,8 +91,20 @@ export class Traffic {
 
   /** The point beside `node` in the left lane of someone who comes from `v.from`. */
   #lane(v, node) {
-    const h = Math.atan2(v.to.x - v.from.x, v.to.z - v.from.z), o = Math.min(node.street.half * (FLEET[v.kind].two ? 0.55 : 0.46), 3.6);
+    const h = Math.atan2(v.to.x - v.from.x, v.to.z - v.from.z), room = v.yield > 0 ? 1.5 : 1, o = Math.min(node.street.half * (FLEET[v.kind].two ? 0.55 : 0.46) * room, 3.6 * room, Math.max(0.4, node.street.half - FLEET[v.kind].width * 0.4));
     return { x: node.x + Math.cos(h) * o, z: node.z - Math.sin(h) * o };
+  }
+
+  /** Somebody honks behind them: they keep further left and slow down, and some honk back. */
+  makeWay(p, yaw, reach) {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    for (const v of this.moving) {
+      const dx = v.position.x - p.x, dz = v.position.z - p.z, ahead = dx * fx + dz * fz;
+      if (v.runner || ahead < 1 || ahead > reach || Math.abs(dx * fz - dz * fx) > 3.2) continue;
+      if (!(v.yield > 0) && Math.random() < 0.3) v.answer = 0.4 + Math.random() * 0.5;
+      v.yield = 3.5;
+      if (v.wait > 0.8) v.push = 2; // they were asleep at the wheel
+    }
   }
 
   #parkedAround() {
@@ -128,6 +140,8 @@ export class Traffic {
       let want = Math.min(v.top, Math.max(1.4, v.top * (1.15 - Math.abs(bend) * 0.75)), 2.4 + v.to.street.half * 2);
       // Scared drivers speed away from shots.
       if (danger && Math.hypot(danger.x - v.position.x, danger.z - v.position.z) < 45) want = Math.max(want, v.top * 1.4 * Math.max(0.4, 1 - Math.abs(bend)));
+      if (v.yield > 0) { v.yield -= dt; if (Math.cos(this.world.game.vehicleYaw - v.yaw) > 0.3) want *= 0.6; }
+      if (v.answer > 0 && (v.answer -= dt) <= 0) this.world.sound?.('horn', v.position, v.size.two ? 1.25 : 0.9);
       let blocked = false;
       const mind = (x, z, r, own = 0, who = '') => {
         const ax = x - v.position.x, az = z - v.position.z, ahead = ax * fx + az * fz - v.size.length / 2 - own, side = Math.abs(ax * fz - az * fx);

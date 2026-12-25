@@ -4,6 +4,13 @@ import { VEHICLES } from '../vehicle/tuning.js';
 // so 12/s is a 1,440 rpm idle and 75/s is 9,000 rpm.
 const LAYERS = [12, 19, 30, 47, 72];
 
+// Pitches of the horns; a pair a third apart sounds like a car.
+const HORNS = {
+  motorbike: { notes: [430, 436], wave: 'square', q: 0.8 }, scooter: { notes: [560, 568], wave: 'square', q: 1.1 },
+  taxi: { notes: [392, 494], wave: 'sawtooth', q: 0.8 }, micro: { notes: [349, 440], wave: 'sawtooth', q: 0.8 }, jeep: { notes: [330, 415], wave: 'sawtooth', q: 0.7 },
+  truck: { notes: [294, 370], wave: 'sawtooth', q: 0.6, tune: [1, 1.26, 1.5, 2, 1.5, 1.26] },
+};
+
 /** Band-pass resonance (RBJ biquad), run over a looped buffer until it has settled. */
 function resonate(input, out, rate, hz, q, gain) {
   const w = (2 * Math.PI * hz) / rate, a = Math.sin(w) / (2 * q), k = 1 / (1 + a), c = -2 * Math.cos(w);
@@ -212,6 +219,26 @@ export class GameAudio {
     this.cue({ kind: dark > 0.5 && Math.random() < 0.5 ? 'dog' : 'horn', distance: 45 + Math.random() * 60, pan: Math.random() * 1.6 - 0.8, pitch: 0.8 + Math.random() * 0.5 });
   }
   quietCity() { for (const n of [this.hum, this.voicesBed]) n?.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.3); }
+
+  /** The rider's own horn, for as long as the key is held. */
+  horn(on, id) {
+    if (!this.ctx || on === !!this.honk) return;
+    const { ctx } = this, now = ctx.currentTime;
+    if (!on) { const { gain, voices } = this.honk; this.honk = null; gain.gain.cancelScheduledValues(now); gain.gain.setTargetAtTime(0, now + 0.05, 0.018); for (const v of voices) v.stop(now + 0.25); return; }
+    const { notes, wave, q, tune } = HORNS[id] ?? HORNS.motorbike, gain = ctx.createGain(), body = ctx.createBiquadFilter();
+    body.type = 'bandpass'; body.frequency.value = notes[0] * 3.2; body.Q.value = q;
+    gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(0.2, now + 0.012);
+    const voices = notes.map((f) => {
+      const o = ctx.createOscillator();
+      o.type = wave; o.frequency.value = f;
+      // Hill trucks play a little tune over and over.
+      if (tune) for (let i = 0; i < 160; i++) o.frequency.setValueAtTime(f * tune[i % tune.length], now + i * 0.13);
+      o.connect(body); o.start(now);
+      return o;
+    });
+    body.connect(gain).connect(this.world);
+    this.honk = { gain, voices };
+  }
 
   /** One short sound in the street: shots, blows, voices, horns. */
   cue({ kind, distance, pan, pitch }) {

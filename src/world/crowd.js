@@ -68,6 +68,19 @@ export class Crowd {
     });
   }
 
+  /** Somebody honks at `p`: whoever stands in the way ahead goes to the side they are on. */
+  makeWay(p, yaw, reach) {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    this.near(p.x, p.z, reach, (c) => {
+      const b = c.person.position, dx = b.x - p.x, dz = b.z - p.z, ahead = dx * fx + dz * fz, left = dx * fz - dz * fx;
+      if (c.role || c.mode === 'down' || c.mode === 'cower' || ahead < 0.5 || Math.abs(left) > 1.9) return;
+      const s = left >= 0 ? 1 : -1;
+      c.aside = 0.5 + (1.9 - Math.abs(left)) / 2.6; c.asideYaw = Math.atan2(fz * s, -fx * s);
+      c.person.act = null;
+      if (c.mode === 'idle') c.mode = 'walk';
+    });
+  }
+
   step(dt) {
     const p = this.world.position, first = !this.started;
     this.started = true;
@@ -94,6 +107,7 @@ export class Crowd {
       if (c.timer < 0) { b.act = null; c.mode = 'walk'; }
       return;
     }
+    if (c.aside > 0) { c.aside -= dt; this.walk(c, dt, c.asideYaw, 2.9, p); return; }
     if (c.mode === 'flee' && c.timer < 0) c.mode = 'walk';
     if (!c.to) { c.from = this.streets.nearest(b.position.x, b.position.z); c.to = c.from.links[0]?.to ?? c.from; }
     const run = c.mode === 'flee', aim = this.#pavement(c, c.to), dx = aim.x - b.position.x, dz = aim.z - b.position.z;

@@ -224,11 +224,21 @@ export class OpenWorld {
       if (combat.dead) player.aiming = false;
     }
     this.bike = this.onFoot && !this.canMount ? this.traffic.bikeNear(walker.position) : null;
+    if (this.game.honking) this.#honk(dt); else this.honkTimer = 0;
     this.traffic.step(dt);
     this.crowd.step(dt);
     combat.step(dt);
     this.story.step(dt);
     this.#collisions();
+  }
+
+  /** People in the way step aside, and those who drive ahead make room or answer. */
+  #honk(dt) {
+    if ((this.honkTimer = (this.honkTimer ?? 0) - dt) > 0) return;
+    this.honkTimer = 0.35;
+    const p = this.game.vehicle.position, yaw = this.game.vehicleYaw, reach = 12 + Math.abs(this.speed) * 1.3;
+    this.crowd.makeWay(p, yaw, reach);
+    this.traffic.makeWay(p, yaw, reach + 8);
   }
 
   /** People hit by the player's bike fall over. */

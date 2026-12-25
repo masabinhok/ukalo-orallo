@@ -181,11 +181,12 @@ export class Game {
     this.input.enabled = true;
     this.state = 'riding';
     this.emit('state', this.state);
+    if (!this.settings.knowsMap && mode !== 'trial') this.hud.toast(`${this.hud.keyOf('map')}  Map      ${this.hud.keyOf('horn')}  Horn`, 6);
   }
 
   setState(state) {
     this.state = state;
-    if (state !== 'paused') this.shop = null;
+    if (state !== 'paused') { this.shop = null; this.mapOpen = false; }
     this.input.enabled = state === 'riding';
     if (state === 'riding') this.input.capture(); else this.input.release();
     this.emit('state', state);
@@ -193,6 +194,12 @@ export class Game {
 
   /** The street stands still while the player looks at the goods. */
   openShop(goods) { this.shop = goods; this.setState('paused'); }
+
+  /** The full-screen map; the game stands still behind it. */
+  toggleMap() {
+    if (this.state === 'riding' && !this.open?.combat.dead) { this.mapOpen = true; this.setState('paused'); }
+    else if (this.mapOpen) this.setState('riding');
+  }
 
   /** Back on the road: at the last checkpoint in a race, at the nearest road point otherwise. */
   recover() {
@@ -219,7 +226,8 @@ export class Game {
       else if (this.state === 'paused') this.setState('riding');
     }
     if (name === 'mute') this.emit('mute');
-    if (['up', 'down', 'left', 'right', 'press', 'back'].includes(name) && this.state !== 'riding') this.emit('menu', name);
+    if (name === 'map') return this.toggleMap();
+    if (['up', 'down', 'left', 'right', 'press', 'back', 'zoomIn', 'zoomOut'].includes(name) && this.state !== 'riding') this.emit('menu', name);
     if (this.state !== 'riding') return;
     if (this.open?.action(name)) return;
     if (name === 'camera') this.camera.toggle();
@@ -239,6 +247,7 @@ export class Game {
     v.response = this.settings.steering;
     this.level.tick?.(this.focus);
     v.step(dt, waiting || walking ? this.#waitingInput() : input);
+    this.honking = this.state === 'riding' && !walking && input.horn;
     if (this.state === 'riding') this.open?.tick(dt, input);
     if (waiting && this.race?.state === 'countdown') v.rev = Math.max(v.rev, input.throttle * 0.6);
     if (this.state === 'riding' && this.race) {

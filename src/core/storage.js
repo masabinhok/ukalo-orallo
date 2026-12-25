@@ -1,4 +1,4 @@
-import { defaultKeys } from './input.js';
+import { mendKeys } from './input.js';
 
 const read = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -17,7 +17,7 @@ export const loadSettings = () => {
   const saved = read('ukalo.settings', {});
   // Settings from before the keys could be changed hold a quality nobody chose: pick again.
   if (!saved.keys) delete saved.quality;
-  return { ...DEFAULTS, ...saved, keys: { ...defaultKeys(), ...saved.keys } };
+  return { ...DEFAULTS, ...saved, keys: mendKeys(saved.keys) };
 };
 /** Everything the open world keeps between visits. */
 const NEW_WORLD = () => ({ money: 500, weapon: 'pistol', weapons: { fists: {}, pistol: { mag: 12, rounds: 36 } } });

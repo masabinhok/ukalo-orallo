@@ -54,5 +54,9 @@ Milestone 2 finished on 2026-12-25. Final frame rates at 1080p are in the README
 - [x] C. Smoother feel: starts, stops, jumps and landings; animated getting on and off; the camera flies instead of cutting; mouse look while riding; aim help and rumble for gamepads; everything that moves is drawn between steps; house details are built in portions. `scripts/feel-check.mjs`, `scripts/hitch.mjs`: no frame over 26 ms in 1,200 on Intel Low
 - [x] D. Cars, races and smarter enemies: taxi, microbus, truck and jeep with four wheels on the ground and their own handling (the jeep is in the menus for every level); police jeeps that bring officers; three street races against three others; opponents that come round the side. `scripts/drive-check.mjs cars|police|flank|race:0..2`; jeep trials: Mustang 335.9 s, highway 362.5 s, Kathmandu 352.5 s; 60 fps on Intel Low and RTX High, no frame over 26 ms
 - [x] E. Better people and street life: new bodies with modelled faces, hands and shoulders, soft joints, two more kinds of clothes, a walk whose feet hold the ground (slip under 0.3 m/s while walking), both hands on the weapon; cows and dogs that traffic, racers and pedestrians go round and that nothing can hurt. `scripts/street-check.mjs animals|dogs|walk`. Frame times on Intel Low were measured in turn with the previous version while the owner's browser was busy: medians 17.0/17.3 and 18.1/18.1 ms; to be measured again on a quiet machine
-- [ ] F. Nagarkot, Himalayan pass, Durbar Square, larger Kathmandu
+- [ ] F. New places
+  - [x] Nagarkot: 4.7 km up the real road, forest, hotels, view tower, the Himalaya behind. Trials: motorbike 355.4 s, scooter 393.2 s, jeep 408.5 s. Intel Low 60 fps at 90 %, RTX 4060 High 60 at 100 %
+  - [x] Thorong La: 4.4 km over snow from High Camp to the pass, snow and ice with their own grip, blowing snow. Trials: 283.8 / 303.7 / 327.5 s. Intel Low and RTX 4060 High 60 fps at 100 %
+  - [ ] Durbar Square in detail
+  - [ ] Larger Kathmandu, loaded in pieces
 - [ ] G. Touch controls, phone setting, all checks, README

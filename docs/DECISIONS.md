@@ -61,3 +61,7 @@
 - 2026-12-25 — Cows block and walk off when honked at or bumped, dogs always jump clear; shots pass by animals, so nothing can hurt them.
 - 2026-12-25 — No animals while a street race runs, because a cow on the course would decide it by luck.
 - 2026-12-25 — Close bodies throw the shadow of their light version, and on Low the full bodies are drawn only within 12 m.
+- 2026-12-25 — The snowy pass is Thorong La (5,416 m), the real pass beside Mustang; the ride follows the mapped trail from High Camp.
+- 2026-12-25 — The Thorong La trail is drawn 8 m wide and at most 20 % steep, wider and gentler than the real footpath, so that a jeep fits.
+- 2026-12-25 — Snow on Nagarkot's horizon starts about 1,000 m lower than on the highway, as in winter, so the Himalaya stands out.
+- 2026-12-25 — The test rider allows for the grip of the ground it is on and slows down when it leaves the line.

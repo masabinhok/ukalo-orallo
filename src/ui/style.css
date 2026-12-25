@@ -203,6 +203,8 @@ legend { padding: 0; margin-bottom: .375rem; color: var(--mist); }
 .hud-cross i:nth-child(3) { transform: rotate(180deg) translateX(var(--gap)); }
 .hud-cross i:nth-child(4) { transform: rotate(270deg) translateX(var(--gap)); }
 .hud-cross.hit i { background: var(--cliff); }
+.hud-cross.felled { rotate: 45deg; }
+.hud-cross.felled i { width: 14px; height: 3px; }
 .hud-hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), rgb(150 20 10 / .5), transparent 24%); }
 .hud-hurt.on { animation: hurt .7s ease-out; }
 @keyframes hurt { from { opacity: 1; } to { opacity: 0; } }

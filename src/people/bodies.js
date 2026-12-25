@@ -126,13 +126,15 @@ export class Bodies {
   add(person) { this.people.add(person); return person; }
   remove(person) { this.people.delete(person); }
 
-  update(camera) {
+  /** `alpha`: how far the picture is between the last two steps of the game. */
+  update(camera, alpha = 1) {
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const set of Object.values(this.kinds)) for (const m of set) m.count = 0;
     for (const m of Object.values(this.weapons)) m.count = 0;
     let row = 0;
     for (const p of this.people) {
       if (p.hidden || row >= CAPACITY) continue;
+      if (p.was) { if (p.was.distanceToSquared(p.position) < 1) p.shown.lerpVectors(p.was, p.position, alpha); else p.shown.copy(p.position); } else p.shown.copy(p.position);
       const d = p.position.distanceTo(camera.position);
       this.sphere.center.copy(p.position).y += 0.9;
       if (d > MAX || (d > 14 && !this.frustum.intersectsSphere(this.sphere))) continue;
@@ -181,8 +183,10 @@ const HAND = new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(-0.185, 
 /** The pose of one person: what they do decides the target angles, which the joints follow softly. */
 export class Person {
   constructor(kind, { colors, scale = 1 } = {}) {
-    Object.assign(this, { kind, scale, colors: colors ?? dress(kind), yaw: 0, speed: 0, phase: Math.random() * 6, weapon: null, aiming: false, pitch: 0, crouch: 0, air: 0, down: 0, fallen: false, back: true, punch: 0, recoil: 0, hurt: 0, act: null, hidden: false });
+    Object.assign(this, { kind, scale, colors: colors ?? dress(kind), yaw: 0, speed: 0, phase: Math.random() * 6, weapon: null, aiming: false, pitch: 0, crouch: 0, air: 0, down: 0, fallen: false, back: true, punch: 0, recoil: 0, hurt: 0, act: null, hidden: false, swingSide: 1, land: 0 });
     this.position = new THREE.Vector3();
+    this.shown = new THREE.Vector3(); // where it is drawn
+    this.was = null; // a step ago; the player's own body is placed for every frame instead
     this.angles = new Float32Array(18);
     this.target = new Float32Array(18);
     this.lift = 0;
@@ -205,7 +209,9 @@ export class Person {
     let drop = go * (0.016 + 0.035 * run) * (1 - Math.cos(this.phase * 2)) * 0.5;
     if (go < 0.2) { const breath = Math.sin(this.time * 1.7); t[CX] += breath * 0.012; t[NY] = Math.sin(this.time * 0.37) * 0.35; t[LTZ] = 0.05; t[RTZ] = -0.05; }
 
-    if (this.crouch) { const k = this.crouch; t[LT] -= 0.95 * k; t[RT] -= 0.55 * k; t[LS] += 1.45 * k; t[RS] += 1.35 * k; t[CX] += 0.28 * k; t[NX] -= 0.25 * k; drop += 0.33 * k; }
+    const bend = Math.min(1, this.crouch + this.land); // knees give after a jump
+    this.land *= Math.exp(-7 * dt);
+    if (bend > 0.01) { const k = bend; t[LT] -= 0.95 * k; t[RT] -= 0.55 * k; t[LS] += 1.45 * k; t[RS] += 1.35 * k; t[CX] += 0.28 * k; t[NX] -= 0.25 * k; drop += 0.33 * k; }
     if (this.air > 0.12) { t[LT] = -0.7; t[RT] = -0.15; t[LS] = 0.9; t[RS] = 0.6; t[LA] = -0.5; t[RA] = -0.4; t[LZ] = 0.55; t[RZ] = -0.55; }
     if (this.weapon) {
       const long = this.weapon !== 'pistol';
@@ -222,6 +228,8 @@ export class Person {
       const k = Math.sin(Math.min(1, this.punch) * Math.PI), left = this.punchSide;
       t[CY] = (left ? -0.6 : 0.6) * k; t[NY] = -t[CY] * 0.8; t[left ? LA : RA] = -0.9 - 0.7 * k; t[left ? LF : RF] = -1.9 + 1.85 * k; t[left ? RA : LA] = -0.9; t[left ? RF : LF] = -2; t[CX] = 0.12;
     } else if (this.guard && !this.weapon) { t[LA] = t[RA] = -0.75; t[LF] = t[RF] = -1.95; t[LZ] = -0.15; t[RZ] = 0.15; t[CX] = 0.1; }
+    if (this.act === 'ride') { t[LT] = -1.25; t[RT] = -1.25; t[LTZ] = 0.32; t[RTZ] = -0.32; t[LS] = 1.35; t[RS] = 1.35; t[LA] = t[RA] = -1.05; t[LF] = t[RF] = -0.45; t[CX] = 0.22; t[NX] = -0.1; drop = 0.12; }
+    if (this.act === 'swing') { t[RT] = -0.9; t[RTZ] = -1.15 * this.swingSide; t[LTZ] = 0.1; t[RS] = 0.7; t[LA] = t[RA] = -0.9; t[CX] = 0.3; }
     if (this.act === 'phone') { t[RA] = -0.75; t[RF] = -2.2; t[RZ] = -0.35; t[NX] = 0.12; }
     if (this.act === 'talk') { t[RA] = -0.45 + 0.2 * Math.sin(this.time * 3.1); t[RF] = -1.1 + 0.3 * Math.sin(this.time * 2.3); t[NX] = 0.06 * Math.sin(this.time * 4); }
     if (this.act === 'handsup') { t[LA] = t[RA] = -2.6; t[LZ] = 0.35; t[RZ] = -0.35; t[LF] = t[RF] = -0.5; }
@@ -241,7 +249,7 @@ export class Person {
   /** Bone matrices in world space. */
   solve() {
     const a = this.angles, [root, turn, to, from] = TMP, lie = this.down * (this.back ? -1.53 : 1.5);
-    root.compose(this.position, Q.setFromEuler(E.set(0, this.yaw, 0)), V.setScalar(this.scale));
+    root.compose(this.shown, Q.setFromEuler(E.set(0, this.yaw, 0)), V.setScalar(this.scale));
     turn.makeRotationX(lie).setPosition(0, this.lift + this.down * 0.13, 0);
     root.multiply(turn);
     const rot = [[a[HX], a[HY], 0], [a[CX], a[CY], 0], [a[NX], a[NY], 0], [a[LA], 0, a[LZ]], [a[LF], 0, 0], [a[RA], 0, a[RZ]], [a[RF], 0, 0], [a[LT], 0, a[LTZ]], [a[LS], 0, 0], [a[RT], 0, a[RTZ]], [a[RS], 0, 0]];

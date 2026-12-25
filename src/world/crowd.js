@@ -94,6 +94,7 @@ export class Crowd {
       const strangers = this.list.reduce((s, c) => s + (c.role ? 0 : 1), 0);
       for (let i = strangers; i < this.count * (1 - 0.45 * (this.world.day?.dark ?? 0)) && i < strangers + (first ? 99 : 3); i++) this.#spawn(first);
     }
+    for (const c of this.list) { const b = c.person; (b.was ??= new THREE.Vector3()).copy(b.position); }
     for (const c of this.list) if (!c.role || c.mode === 'down') this.#live(c, dt, p);
     for (const c of this.list) { c.person.animate(dt); }
   }

@@ -26,6 +26,12 @@ export class ChaseCamera {
     this.first = true;
   }
 
+  /** Looks around with the mouse; the view swings back behind the bike by itself. */
+  orbit(dx, dy) {
+    if (!dx && !dy) return;
+    this.swing = wrap((this.swing ?? 0) - dx); this.tilt = Math.min(0.75, Math.max(-0.2, (this.tilt ?? 0) + dy * 0.8)); this.idle = 0;
+  }
+
   toggle() { this.mode = this.mode === 'chase' ? 'helmet' : 'chase'; this.first = true; }
 
   /** `heightAt(x, z)` keeps the camera above ground; `blocked(from, to)` returns a free fraction 0..1. */
@@ -48,10 +54,13 @@ export class ChaseCamera {
       // Follow height a little late, so bumps move the bike and not the whole picture.
       this.height = this.first ? position.y : this.height + (position.y - this.height) * damp(9, dt);
       const dist = 3.9 + s * 0.7, up = 1.55 - s * 0.2; // lower and closer: the ground rushes past
+      this.idle = (this.idle ?? 9) + dt;
+      if (this.idle > 1.3) { const k = damp(1.2 + s * 3.2, dt); this.swing = (this.swing ?? 0) * (1 - k); this.tilt = (this.tilt ?? 0) * (1 - k); }
+      const swing = (this.sway = (this.sway ?? 0) + wrap((this.swing ?? 0) - (this.sway ?? 0)) * damp(16, dt)), tilt = this.tilt ?? 0, ahead = Math.cos(swing);
       this.intro = Math.max(0, (this.intro ?? 0) - dt / 2.4);
-      const turn = this.yaw + 2.5 * this.intro ** 3;
-      const eye = this.tmp.set(position.x - Math.sin(turn) * dist, this.height + up - fwd.y * dist * 0.75, position.z - Math.cos(turn) * dist);
-      this.look.set(position.x + fwd.x * 1.6, this.height + 1.12 + fwd.y * 1.6, position.z + fwd.z * 1.6);
+      const turn = this.yaw + 2.5 * this.intro ** 3 + swing;
+      const eye = this.tmp.set(position.x - Math.sin(turn) * dist, this.height + up + tilt * dist - fwd.y * dist * 0.75 * ahead, position.z - Math.cos(turn) * dist);
+      this.look.set(position.x + fwd.x * 1.6 * ahead, this.height + 1.12 + fwd.y * 1.6 * ahead, position.z + fwd.z * 1.6 * ahead);
       const free = blocked(this.look, eye);
       if (free < 1) eye.lerpVectors(this.look, eye, Math.max(free - 0.06, 0.2));
       eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + 0.55);

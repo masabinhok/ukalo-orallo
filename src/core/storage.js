@@ -12,7 +12,7 @@ export const getBest = (level, vehicle) => read(bestKey(level, vehicle), null);
 export const saveBest = (level, vehicle, run) => write(bestKey(level, vehicle), run);
 
 // `quality` has no default: the first visit picks one that suits the graphics chip.
-const DEFAULTS = { volume: 0.7, engineVolume: 0.7, worldVolume: 0.9, steadyFps: true, steering: 1, lookSpeed: 1, cameraMotion: true, vehicle: 'motorbike', level: 'mustang' };
+const DEFAULTS = { volume: 0.7, engineVolume: 0.7, worldVolume: 0.9, steadyFps: true, steering: 1, lookSpeed: 1, cameraMotion: true, rumble: true, aimHelp: true, vehicle: 'motorbike', level: 'mustang' };
 export const loadSettings = () => {
   const saved = read('ukalo.settings', {});
   // Settings from before the keys could be changed hold a quality nobody chose: pick again.

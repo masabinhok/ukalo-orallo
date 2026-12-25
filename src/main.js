@@ -124,6 +124,7 @@ try {
   game.on('race', (event) => { if (event === 'go') audio.go(); else if (event === 'checkpoint') audio.checkpoint(); else audio.finish(); });
   game.on('finish', (race) => { setTimeout(() => { if (game.state === 'finished') shell.show('results', race); }, 1100); });
   game.on('cue', (c) => audio.cue(c));
+  game.on('rumble', (k) => game.input.rumble(k, 90 + k * 260));
   game.on('mute', () => game.hud.toast(audio.toggleMute() ? 'Sound off' : 'Sound on'));
   game.on('menu', (a) => {
     if (map.open) { if (a === 'back') game.setState('riding'); else map.menu(a); return; }

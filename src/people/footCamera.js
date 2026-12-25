@@ -17,15 +17,17 @@ export class FootCamera {
   }
 
   /** `free(from, to)` returns how much of the way is clear, 0..1. */
-  update(dt, position, { aiming = false, crouch = 0, speed = 0 }, free, first = false) {
+  update(dt, position, { aiming = false, crouch = 0, speed = 0, land = 0 }, free, first = false) {
     const { camera, yaw } = this;
     this.aim += ((aiming ? 1 : 0) - this.aim) * damp(11, dt);
     this.kick *= Math.exp(-9 * dt);
     const pitch = this.pitch + this.kick, cp = Math.cos(pitch);
     this.direction.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
-    const height = 1.52 - 0.42 * crouch;
+    this.dip = (this.dip ?? 0) + (land * 0.3 - (this.dip ?? 0)) * damp(16, dt);
+    const height = 1.52 - 0.42 * crouch - this.dip;
     this.height = first ? position.y : (this.height ?? position.y) + (position.y - (this.height ?? position.y)) * damp(14, dt);
-    const side = 0.36 + 0.16 * this.aim, back = 2.75 - 1.4 * this.aim;
+    this.pace = (this.pace ?? 0) + (Math.min(speed, 6) - (this.pace ?? 0)) * damp(4, dt);
+    const side = 0.36 + 0.16 * this.aim, back = 2.75 + 0.07 * this.pace - 1.55 * this.aim;
     // First to the shoulder, then back: the head never stands in the line of fire.
     this.anchor.set(position.x, this.height + height, position.z);
     const shoulder = this.eye.set(position.x - Math.cos(yaw) * side, this.height + height + 0.08, position.z + Math.sin(yaw) * side);
@@ -37,7 +39,7 @@ export class FootCamera {
     camera.position.lerpVectors(this.anchor, this.eye, this.reach);
     camera.up.set(0, 1, 0);
     camera.lookAt(this.anchor.addScaledVector(this.direction, 20));
-    camera.fov += (62 + Math.min(speed, 6) * 0.8 - 16 * this.aim - camera.fov) * (first ? 1 : damp(9, dt));
+    camera.fov += (62 + this.pace * 0.9 - 16 * this.aim - camera.fov) * (first ? 1 : damp(9, dt));
     camera.updateProjectionMatrix();
   }
 }

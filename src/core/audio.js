@@ -267,6 +267,8 @@ export class GameAudio {
     else if (kind === 'shotgun') shot(1, 120, 0.42);
     else if (kind === 'rifle') shot(0.85, 150, 0.28);
     else if (kind === 'punch') { burst(0.5, 900, 160, 0.09); note(0.45, 130, 60, 0.1); }
+    else if (kind === 'tick') burst(0.11, 2600, 1900, 0.03, 'bandpass', 4);
+    else if (kind === 'felled') { burst(0.14, 1500, 900, 0.05, 'bandpass', 4); note(0.12, 240, 150, 0.12); }
     else if (kind === 'swing') burst(0.13, 700, 1500, 0.12, 'bandpass', 1.2);
     else if (kind === 'crash') { burst(0.8, 2600, 220, 0.3); note(0.6, 105, 38, 0.2); for (const [at, f] of [[0.02, 1900], [0.07, 2900], [0.13, 1500], [0.24, 3400]]) burst(0.2, f, f * 0.55, 0.12, 'bandpass', 5, at); burst(0.1, 6500, 3800, 0.5, 'highpass', 0.6, 0.09); }
     else if (kind === 'bump') { burst(0.35, 1100, 200, 0.12); note(0.35, 120, 55, 0.1); }

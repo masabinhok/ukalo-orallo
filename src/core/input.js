@@ -75,6 +75,12 @@ export class Input {
     return null;
   }
 
+  /** Shakes the gamepad: strength 0..1, milliseconds. */
+  rumble(strength, ms = 160) {
+    if (this.settings.rumble === false || !this.state.pad) return;
+    navigator.getGamepads?.().find((p) => p?.mapping === 'standard')?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strength), weakMagnitude: Math.min(1, strength * 0.7) }).catch(() => {});
+  }
+
   onAction(fn) { this.listeners.add(fn); }
   #emit(name) { for (const fn of this.listeners) fn(name); }
 
@@ -93,6 +99,7 @@ export class Input {
     s.run = held.has('run');
     s.horn = held.has('horn');
     const pad = navigator.getGamepads?.().find((p) => p?.mapping === 'standard');
+    s.pad = !!pad && (pad.axes.some((a) => Math.abs(a) > 0.2) || pad.buttons.some((b) => b.pressed) || (s.pad && !this.down.size));
     if (pad) {
       const x = pad.axes[0], dead = 0.12;
       if (Math.abs(x) > dead) s.steer = -Math.sign(x) * ((Math.abs(x) - dead) / (1 - dead)) ** 1.4;

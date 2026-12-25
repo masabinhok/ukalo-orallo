@@ -96,6 +96,7 @@ export class Combat {
     if (!w.mag) { if (w.rounds) this.reload(); else { this.cool = 0.4; this.world.sound('empty', walker.position); } return; }
     w.mag--; this.cool = s.rate;
     player.recoil = 1;
+    game.emit('rumble', 0.2 + s.kick * 10);
     camera.kick += s.kick; camera.yaw += (Math.random() - 0.5) * s.kick * 0.6;
     const cam = game.engine.camera, dir = this.aim;
     // The muzzle; the hand reaches it only a moment after the arm comes up.
@@ -140,6 +141,7 @@ export class Combat {
     const { player, camera } = this.world;
     player.hurt = Math.min(1, player.hurt + 0.5);
     camera.kick += 0.006;
+    this.world.game.emit('rumble', Math.min(1, 0.25 + amount / 30));
     this.world.game.hud.flash(from && wrap(Math.atan2(from.x - this.world.position.x, from.z - this.world.position.z) - camera.yaw));
     if (this.health <= 0) this.world.fall('hospital');
   }
@@ -178,7 +180,8 @@ export class Combat {
     if (this.quiet(b.position.x, b.position.z)) return;
     c.hp -= damage; b.hurt = 1; b.act = null;
     if (at) this.effects.cloth(at);
-    this.lastHit = 0.18;
+    this.lastHit = 0.18; if (c.hp <= 0) this.lastFall = 0.32;
+    this.world.game.emit('cue', { kind: c.hp <= 0 ? 'felled' : 'tick', distance: 0, pan: 0, pitch: 1 });
     const kind = c.role;
     c.awake = true; c.seen = 1;
     if (c.mode === 'dazed') b.fallen = false;
@@ -345,6 +348,7 @@ export class Combat {
     if (!this.dead && this.calm > 6 && this.health < 50) this.health = Math.min(50, this.health + dt * 5);
     if (world.danger && (world.danger.left -= dt) < 0) world.danger = null;
     if (!world.onFoot) this.isQuiet = this.quiet(p.x, p.z);
+    this.lastFall = Math.max(0, (this.lastFall ?? 0) - dt);
     this.lastHit = Math.max(0, (this.lastHit ?? 0) - dt);
     this.#police(dt);
     for (const c of this.fighters) this.#fight(c, dt);

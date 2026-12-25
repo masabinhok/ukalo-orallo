@@ -71,7 +71,7 @@ export class OpenWorld {
     Object.assign(this.combat, { health, heat });
     this.paint = paint;
     if (paint) this.game.visual.setPaint(paint);
-    if (onFoot) this.#stand(x, y + 0.05, z, yaw); else this.#mount();
+    if (onFoot) this.#stand(x, y + 0.05, z, yaw); else this.#mount(true);
   }
 
   #stand(x, y, z, yaw) {
@@ -81,6 +81,7 @@ export class OpenWorld {
     this.camera.yaw = yaw;
     this.first = true;
     this.game.visual?.setRider(false);
+    this.#hold();
   }
 
   setHour(hour) { this.day.hour = hour; this.day.apply(); this.day.timer = 1; }
@@ -111,6 +112,7 @@ export class OpenWorld {
   fall(why) {
     const { combat, game } = this;
     if (combat.dead) return;
+    if (this.transit) { this.transit = null; this.player.act = null; this.walker.collider.setEnabled(true); }
     combat.dead = 3.2; this.why = why;
     if (!this.onFoot) { const p = game.vehicle.position; this.#stand(p.x + 0.8, p.y + 0.1, p.z, game.vehicleYaw); }
     if (why === 'hospital') { this.player.fallen = true; this.player.back = true; } else this.player.act = 'handsup';
@@ -160,6 +162,8 @@ export class OpenWorld {
   /** Knocked down or off the bike: a flight, a slide, and up again. */
   throwOff(velocity, damage) {
     const { game, walker, player } = this;
+    if (this.transit) { this.transit = null; player.act = null; walker.collider.setEnabled(true); }
+    game.glide(0.5);
     if (!this.onFoot) { const p = game.vehicle.position; this.#stand(p.x, p.y + 0.75, p.z, game.vehicleYaw); }
     walker.velocity.set(velocity.x, velocity.y, velocity.z); walker.grounded = false;
     player.fallen = true; player.back = Math.random() < 0.5; player.down = Math.max(player.down, 0.35);
@@ -201,7 +205,7 @@ export class OpenWorld {
   }
 
   action(name) {
-    if (this.combat.dead || this.downed > 0) return true;
+    if (this.combat.dead || this.downed > 0 || this.transit) return true;
     if (name === 'use') { if (this.story.use()) return true; if (this.canMount) this.#mount(); else if (this.bike) this.#take(this.bike); else if (!this.onFoot) this.#dismount(); return true; }
     if (!this.onFoot && name === 'reset') return false;
     if (this.onFoot && name === 'reset') { this.combat.reload(); return true; }
@@ -210,7 +214,39 @@ export class OpenWorld {
     return this.onFoot && name === 'camera';
   }
 
-  #mount() {
+  /** Walks the body over to the saddle, or down from it, before the change. */
+  #move(on, to, done) {
+    const { player, game } = this, from = player.position.clone();
+    this.transit = { t: 0, seconds: on ? 0.55 : 0.42, from, to, yaw: player.yaw, on, done };
+    const side = (from.x - to.x) * Math.cos(game.vehicleYaw) - (from.z - to.z) * Math.sin(game.vehicleYaw);
+    player.swingSide = side < 0 ? -1 : 1;
+    Object.assign(player, { aiming: false, guard: false, speed: 0, weapon: null });
+  }
+  #transit(dt) {
+    const { transit: m, player, game } = this;
+    if (!m) return;
+    m.t = Math.min(1, m.t + dt / m.seconds);
+    const k = m.t * m.t * (3 - 2 * m.t), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    player.position.lerpVectors(m.from, m.to, k);
+    player.position.y += Math.sin(k * Math.PI) * 0.22;
+    player.yaw = m.yaw + wrap(game.vehicleYaw - m.yaw) * Math.min(1, k * 1.6);
+    player.act = (m.on ? k > 0.7 : k < 0.25) ? 'ride' : 'swing';
+    if (m.t >= 1) { this.transit = null; player.act = null; m.done(); }
+  }
+  /** Where the body is while it sits on the bike. */
+  get seat() { const { vehicle, vehicleYaw: a } = this.game, p = vehicle.position; return new THREE.Vector3(p.x - Math.sin(a) * 0.22, p.y + 0.02, p.z - Math.cos(a) * 0.22); }
+
+  /** Gets on; `quick` skips the movement. */
+  #mount(quick = false) {
+    const sit = () => { this.#sit(); };
+    this.game.vehicle.down = 0;
+    if (quick || this.game.frozen) { sit(); return; }
+    this.walker.collider.setEnabled(false);
+    this.game.visual.setRider(false);
+    this.#move(true, this.seat, sit);
+  }
+  #sit() {
+    this.game.glide(0.6);
     this.onFoot = false;
     this.crouched = false;
     this.game.vehicle.down = 0;
@@ -225,13 +261,24 @@ export class OpenWorld {
     // To the left, or to the right when a wall stands there.
     const p = vehicle.position, from = { x: p.x, y: p.y + 1, z: p.z }, at = (s) => ({ x: p.x + Math.cos(yaw) * s, y: p.y + 1, z: p.z - Math.sin(yaw) * s });
     const clear = (s) => { const to = at(s), hit = this.game.physics.world.castRay(new RAPIER.Ray(from, { x: to.x - from.x, y: 0, z: to.z - from.z }), 1.4, true, undefined, undefined, this.walker.collider, vehicle.body); return !hit; };
-    const s = clear(0.85) ? 0.85 : clear(-0.85) ? -0.85 : 0, to = at(s);
-    this.#stand(to.x, this.floorAt(to.x, to.y + (s ? 0 : 0.6), to.z) + 0.05, to.z, yaw);
+    const s = clear(0.85) ? 0.85 : clear(-0.85) ? -0.85 : 0, to = at(s), y = this.floorAt(to.x, to.y + (s ? 0 : 0.6), to.z) + 0.05, view = this.game.camera.yaw + (this.game.camera.sway ?? 0);
+    const seat = this.seat, land = () => { this.walker.collider.setEnabled(true); this.#hold(); };
+    this.#stand(to.x, y, to.z, yaw);
+    this.camera.yaw = view;
+    if (this.game.frozen) return;
+    this.walker.collider.setEnabled(false);
+    this.player.position.copy(seat);
+    this.#move(false, new THREE.Vector3(to.x, y, to.z), land);
+    this.game.glide(0.55);
   }
+
+  /** The weapon comes back into the hand. */
+  #hold() { this.combat.select(this.purse.weapon); }
 
   tick(dt, input) {
     const { player, walker, camera, combat } = this;
     if (combat.dead) { if ((combat.dead -= dt) <= 0) this.#wake(); else walker.step(dt, this.move.set(0, 0, 0)); }
+    else if (this.transit) camera.look(input.lookX, input.lookY);
     else if (this.onFoot && this.downed > 0) {
       camera.look(input.lookX, input.lookY);
       this.downed -= dt;
@@ -239,7 +286,8 @@ export class OpenWorld {
       walker.step(dt, this.move.set(v.x * slide, 0, v.z * slide), { face: player.yaw });
       if (this.downed <= 0) player.fallen = false;
     } else if (this.onFoot) {
-      camera.look(input.lookX, input.lookY);
+      const help = this.#aimHelp(dt, input);
+      camera.look(input.lookX * help, input.lookY * help);
       const f = input.throttle - input.brake, l = input.steer, size = Math.min(1, Math.hypot(f, l)), s = Math.sin(camera.yaw), c = Math.cos(camera.yaw);
       player.crouch += ((this.crouched ? 1 : 0) - player.crouch) * (1 - Math.exp(-10 * dt));
       combat.control(dt, input);
@@ -250,12 +298,33 @@ export class OpenWorld {
     }
     this.bike = this.onFoot && !this.canMount ? this.traffic.bikeNear(walker.position) : null;
     if (this.game.honking) this.#honk(dt); else this.honkTimer = 0;
+    this.traffic.fleet.remember();
     this.traffic.step(dt);
     this.crashes.step(dt);
     this.crowd.step(dt);
     combat.step(dt);
     this.story.step(dt);
     this.#collisions();
+  }
+
+  /** Gamepad only: near an opponent the view slows down and settles on them a little. */
+  #aimHelp(dt, input) {
+    const { camera, combat } = this;
+    if (!input.pad || !combat.zoom || this.game.settings.aimHelp === false) { this.settled = 0; return 1; }
+    const eye = this.game.engine.camera.position;
+    let best = null, near = 0.16;
+    for (const c of combat.fighters) {
+      const q = c.person.position, dx = q.x - eye.x, dz = q.z - eye.z, d = Math.hypot(dx, dz);
+      if (d > 60 || d < 1.5) continue;
+      const a = Math.atan2(Math.sin(Math.atan2(dx, dz) - camera.yaw), Math.cos(Math.atan2(dx, dz) - camera.yaw)), b = Math.atan2(q.y + 1.2 - 0.4 * c.person.crouch - eye.y, d) - camera.pitch, off = Math.hypot(a, b);
+      if (off < near && combat.clear(this.walker.position, q)) { near = off; best = { a, b }; }
+    }
+    if (!best) return 1;
+    // Strong for the first moment of aiming, then only a hint.
+    this.settled = Math.min(1, (this.settled ?? 0) + dt * 1.8);
+    const pull = 1 - Math.exp(-(10 - 7.5 * this.settled) * dt);
+    camera.yaw += best.a * pull; camera.pitch += best.b * pull;
+    return 0.55;
   }
 
   /** People in the way step aside, and those who drive ahead make room or answer. */
@@ -282,13 +351,13 @@ export class OpenWorld {
   frame(dt, alpha) {
     const { player, walker, camera, game } = this;
     if (this.onFoot) {
-      player.position.lerpVectors(walker.previous, walker.position, alpha);
-      camera.update(dt, player.position, { aiming: this.combat.zoom && !this.combat.dead, crouch: player.crouch, speed: Math.abs(player.speed) }, this.free, this.first);
+      if (this.transit) this.#transit(dt); else player.position.lerpVectors(walker.previous, walker.position, alpha);
+      camera.update(dt, player.position, { aiming: this.combat.zoom && !this.combat.dead, crouch: player.crouch, speed: Math.abs(player.speed), land: player.land }, this.free, this.first);
       this.first = false;
     }
     player.animate(dt);
-    this.bodies.update(game.engine.camera);
-    this.traffic.fleet.update(game.engine.camera);
+    this.bodies.update(game.engine.camera, alpha);
+    this.traffic.fleet.update(game.engine.camera, alpha);
     this.combat.frame(dt);
     this.day.update(dt, this.onFoot ? player.position : game.pose.position, !this.onFoot);
     this.purse.hour = this.day.hour;
@@ -299,7 +368,7 @@ export class OpenWorld {
   get hint() {
     if (this.combat.zoom || this.combat.dead) return null;
     if (this.story.hint) return this.story.hint;
-    if (this.downed > 0) return null;
+    if (this.downed > 0 || this.transit) return null;
     if (this.canMount) return ['use', `Ride your ${this.game.vehicleId}`];
     return this.bike ? ['use', `Take the ${this.bike.kind.split('_')[0]}`] : null;
   }

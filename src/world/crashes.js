@@ -133,7 +133,7 @@ export class Crashes {
   /** Vehicles that run into the player on foot. */
   #onFoot(items) {
     const { world } = this, p = world.walker.position;
-    if (world.downed > 0 || world.combat.dead || world.combat.isQuiet || world.settling > 0) return;
+    if (world.downed > 0 || world.transit || world.combat.dead || world.combat.isQuiet || world.settling > 0) return;
     for (const v of items) {
       if (v.speed < 2.6 || flat(v.position, p) > 4 || Math.abs(v.position.y - p.y) > 1.5) continue;
       const dx = p.x - v.position.x, dz = p.z - v.position.z, s = Math.sin(v.yaw), c = Math.cos(v.yaw), ahead = dx * s + dz * c, side = dx * c - dz * s, vel = this.#velocity(v);

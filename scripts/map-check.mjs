@@ -47,6 +47,7 @@ try {
     window.who = [[7, 0.3], [7, 5]].map(([a, l]) => { const c = o.crowd.add('man', ...at(a, l)); c.mode = 'idle'; c.timer = 99; return c; });
     window.left = (c) => { const p = c.person.position; return (p.x - n.x) * Math.cos(yaw) - (p.z - n.z) * Math.sin(yaw); };
   });
+  await page.waitForFunction(() => !window.__game.open.onFoot);
   await page.keyboard.down('KeyH');
   await page.waitForTimeout(150);
   check(await page.evaluate(() => window.__game.honking), 'H sounds the horn');

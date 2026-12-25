@@ -246,7 +246,8 @@ export class Game {
     if (input.walk) { input.throttle = Math.max(walking ? 0 : input.throttle, walking ? input.walk : 0); if (walking) input.brake = Math.max(0, -input.walk); }
     v.response = this.settings.steering;
     this.level.tick?.(this.focus);
-    v.step(dt, waiting || walking ? this.#waitingInput() : input);
+    if (this.open && !walking) this.camera.orbit(input.lookX, input.lookY);
+    v.step(dt, waiting || walking || this.open?.transit ? this.#waitingInput() : input);
     this.honking = this.state === 'riding' && !walking && input.horn;
     if (this.state === 'riding') this.open?.tick(dt, input);
     if (waiting && this.race?.state === 'countdown') v.rev = Math.max(v.rev, input.throttle * 0.6);
@@ -281,12 +282,14 @@ export class Game {
     visual.update(vehicle, alpha, dt);
     this.pose.position.copy(visual.root.position);
     this.pose.quaternion.copy(visual.root.quaternion);
+    if (this.trueFov) { engine.camera.fov = this.trueFov; this.trueFov = 0; } // the flight only borrowed it
     if (this.state !== 'paused') this.open?.frame(dt, alpha);
     if (this.cinematic) this.cinematic(engine.camera, dt, this);
     else if (!this.open?.onFoot) {
       camera.update(dt, { ...this.pose, speed: vehicle.speed, lean: vehicle.lean, head: visual.head, impact: vehicle.impact, surface: vehicle.surface },
         (x, z) => level.terrain.heightAt(x, z), (from, to) => this.#freePath(from, to));
     }
+    if (this.state !== 'paused') this.#fly(dt); 
     visual.setHelmetView?.(camera.mode === 'helmet' && !this.cinematic && !this.open?.onFoot);
     if (this.state !== 'paused') this.dust.update(dt, vehicle, visual);
     level.update(dt, engine.camera, vehicle);
@@ -295,6 +298,24 @@ export class Game {
     this.emit('frame', dt);
     engine.keepPace(dt);
     engine.render(dt);
+  }
+
+  /** The next change of camera is a short flight instead of a cut. */
+  glide(seconds = 0.45) {
+    const { camera } = this.engine;
+    this.flight = { from: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, t: 0, seconds };
+  }
+  #fly(dt) {
+    const { flight: f } = this, { camera } = this.engine;
+    if (!f) return;
+    f.t += dt / f.seconds;
+    if (f.t >= 1 || f.from.distanceTo(camera.position) > 14) { this.flight = null; return; }
+    const k = f.t * f.t * (3 - 2 * f.t), to = camera.fov;
+    camera.position.lerpVectors(f.from, camera.position, k);
+    camera.quaternion.slerpQuaternions(f.turn, camera.quaternion.clone(), k);
+    camera.fov = f.fov + (to - f.fov) * k;
+    camera.updateProjectionMatrix();
+    this.trueFov = to;
   }
 
   #freePath(from, to) {

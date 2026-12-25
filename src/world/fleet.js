@@ -48,12 +48,12 @@ export class Fleet {
       this.group.add(mesh);
       return [kind, mesh];
     }));
-    this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.one = new THREE.Vector3(1, 1, 1);
+    this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.one = new THREE.Vector3(1, 1, 1); this.at = new THREE.Vector3(); this.turn = new THREE.Quaternion();
     this.frustum = new THREE.Frustum(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 3.5);
   }
 
   /** item: { kind, position, yaw, pitch, lean, color } */
-  update(camera) {
+  update(camera, alpha = 1) {
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const m of Object.values(this.meshes)) m.count = 0;
     for (const i of this.items) {
@@ -61,11 +61,23 @@ export class Fleet {
       if (d > 260 || mesh.count >= CAPACITY) continue;
       this.sphere.center.copy(i.position);
       if (d > 20 && !this.frustum.intersectsSphere(this.sphere)) continue;
-      mesh.setMatrixAt(mesh.count, this.m.compose(i.position, i.quaternion ?? this.q.setFromEuler(this.e.set(i.pitch, i.yaw, -i.lean, 'YXZ')), this.one));
+      // Between the last two steps of the game, so that the picture is as smooth as the screen.
+      const now = i.quaternion ?? this.q.setFromEuler(this.e.set(i.pitch, i.yaw, -i.lean, 'YXZ')), was = i.was;
+      if (was && was.position.distanceToSquared(i.position) < 4) { this.at.lerpVectors(was.position, i.position, alpha); this.turn.slerpQuaternions(was.quaternion, now, alpha); } else { this.at.copy(i.position); this.turn.copy(now); }
+      mesh.setMatrixAt(mesh.count, this.m.compose(this.at, this.turn, this.one));
       if (i.dent) mesh.dents.setXYZW(mesh.count, ...i.dent); else mesh.dents.setW(mesh.count, 0);
       mesh.instanceColor.setXYZ(mesh.count++, ...i.color);
     }
     for (const m of Object.values(this.meshes)) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = m.dents.needsUpdate = true; }
+  }
+
+  /** Keeps where everything stands before the next step. */
+  remember() {
+    for (const i of this.items) {
+      i.was ??= { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
+      i.was.position.copy(i.position);
+      if (i.quaternion) i.was.quaternion.copy(i.quaternion); else i.was.quaternion.setFromEuler(this.e.set(i.pitch, i.yaw, -i.lean, 'YXZ'));
+    }
   }
 
   dispose() { for (const m of Object.values(this.meshes)) { m.geometry.dispose(); m.dispose(); } this.material.dispose(); }

@@ -87,6 +87,7 @@ export class Hud {
     r.life.classList.toggle('low', combat.health < 30);
     r.cross.classList.toggle('on', armed && !combat.dead);
     r.cross.classList.toggle('hit', combat.lastHit > 0);
+    r.cross.classList.toggle('felled', combat.lastFall > 0);
     r.cross.style.setProperty('--gap', `${(combat.zoom ? 5 : 10) + Math.min(8, Math.abs(player.speed) * 1.5) + player.recoil * 7}px`);
   }
 

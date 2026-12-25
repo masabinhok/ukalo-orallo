@@ -51,3 +51,6 @@
 - 2026-12-25 — Falls and damage exist only in the open world. The rides and time trials keep their handling, so old best times stay fair.
 - 2026-12-25 — A damaged vehicle loses up to half its pull but never stops, so nobody is stranded far from a workshop.
 - 2026-12-25 — Beside temples nobody is thrown, struck or hurt by vehicles either.
+- 2026-12-25 — The mouse turns the view while riding in the open world; after 1.3 s without movement it swings back behind the bike.
+- 2026-12-25 — Aim help and vibration work for gamepads only, and both can be turned off.
+- 2026-12-25 — About 300 of 72,000 street links led through a house in the map data; the network leaves them out, so traffic and routes go around.

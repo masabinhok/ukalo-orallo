@@ -12,8 +12,9 @@ import { GateMarkers } from '../race/gates.js';
 import { Hud } from '../ui/hud.js';
 import { createPracticeLevel } from '../levels/practice.js';
 import { createMustangLevel } from '../levels/mustang.js';
+import { createHighwayLevel } from '../levels/bpHighway.js';
 
-const LEVELS = { mustang: createMustangLevel, practice: createPracticeLevel };
+const LEVELS = { mustang: createMustangLevel, practice: createPracticeLevel, 'bp-highway': createHighwayLevel };
 
 /** Owns the current level, vehicle and mode, and runs the loop. */
 export class Game {
@@ -166,7 +167,7 @@ export class Game {
   }
 
   nearestRoad(p) {
-    const { path } = this.level;
+    const path = this.level.road ?? this.level.path;
     let best = 0, d = Infinity;
     path.forEach(([x, z], i) => { const q = (x - p.x) ** 2 + (z - p.z) ** 2; if (q < d) { d = q; best = i; } });
     const i = Math.min(best, path.length - 2);

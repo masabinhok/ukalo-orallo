@@ -4,7 +4,7 @@
 export const SUNS = {
   mustang: { elevation: 0.838, azimuth: 2.55 },
   practice: { elevation: 0.838, azimuth: 2.55 },
-  'bp-highway': { elevation: 0.838, azimuth: 0.75 },
+  'bp-highway': { elevation: 0.701, azimuth: 0.75 },
 };
 
 export function sunVector(level) {

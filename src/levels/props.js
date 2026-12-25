@@ -10,10 +10,15 @@ const SURFACES = {
   Wood: [3, 0.6, 0.3, 2, 0.85, 0, 0.3], DarkWood: [3, 0.6, 0.3, 2, 0.8, 0, 0.3], WoodStack: [0, 1.6, 0.9, 2, 0.95, 0, 0.6], Firewood: [0, 1.6, 0.9, 2, 0.95, 0, 0.6],
   Bark: [0, 1.2, 0.6, 2, 0.92, 0, 0.8], BlackPaint: [0, 0.6, 0.4, 0, 0.9, 0, 0.4],
   RedPaint: [0, 0.6, 0.5, 1, 0.94, 0, 0.5], OchrePaint: [0, 0.6, 0.5, 1, 0.94, 0, 0.5], GreyPaint: [0, 0.6, 0.5, 1, 0.94, 0, 0.5],
+  // BP Highway: layer 1 is its asphalt, whose fine grain also suits plaster and concrete.
+  Lime: [1, 0.35, 0.3, 1, 0.95, 0, 0.4], Clay: [1, 0.35, 0.4, 1, 0.96, 0, 0.5], Concrete: [1, 0.4, 0.8, 0, 0.93, 0, 0.8], Tin: [1, 0.3, 0.4, 0, 0.6, 0.25, 0], RustTin: [1, 0.2, 0.7, 0, 0.75, 0.2, 0.3],
+  Timber: [3, 0.6, 0.3, 2, 0.85, 0, 0.3], BlueTimber: [3, 0.6, 0.4, 2, 0.78, 0, 0.3], GreenTimber: [3, 0.6, 0.4, 2, 0.78, 0, 0.3], Shade: [1, 1, 0, 0, 0.95, 0, 0],
+  Paint: [1, 0.6, 0.35, 0, 0.8, 0, 0.3], PaintBlack: [1, 0.6, 0.3, 0, 0.8, 0, 0.3], PaintYellow: [1, 0.6, 0.35, 0, 0.8, 0, 0.3], OldStone: [4, 0.36, 1.2, 0, 0.95, 0, 1.6],
+  Trunk: [5, 0.7, 0.7, 2, 0.93, 0, 0.8], PineTrunk: [5, 0.5, 0.9, 2, 0.93, 0, 1],
   BluePaint: [0, 0.6, 0.4, 2, 0.75, 0, 0.3], Gold: [0, 1, 0.1, 0, 0.35, 0.85, 0], Glass: [0, 1, 0, 0, 0.1, 0, 0], Metal: [0, 1, 0.1, 0, 0.5, 0.8, 0],
 };
 // Thin parts move in the wind and are drawn double-sided.
-const isSoft = (name) => /^(Cloth|Leaf|Scrub|Twig)/.test(name);
+const isSoft = (name) => /^(Cloth|Leaf|Scrub|Twig|Crown|Blade)/.test(name);
 
 /**
  * Merges one prop's primitives into a solid and a soft geometry with surface data per vertex.
@@ -44,6 +49,7 @@ function mergeProp(root, far = false) {
         pbr.set(s.slice(4), k * 3);
       }
       if (kind === 'soft') windWeights(name, m.geometry.index.array, position.count, pos, wind, at);
+      if (name.startsWith('Crown')) shadeCrown(position.count, pos, nor, col, at);
       if (far && name === 'Leaf') thinLeaves(m.geometry.index.array, pos, at, index);
       else for (const i of m.geometry.index.array) index.push(i + at);
       at += position.count;
@@ -62,6 +68,27 @@ function mergeProp(root, far = false) {
   return out;
 }
 
+/**
+ * A crown is lit as one soft mass: normals point away from its middle, and it gets darker
+ * inside and below. Without this every leaf flickers in its own shade.
+ */
+function shadeCrown(count, pos, nor, col, at) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], n = new THREE.Vector3();
+  for (let i = at * 3; i < (at + count) * 3; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]); }
+  const half = hi.map((h, c) => (h - lo[c]) / 2);
+  for (let k = at * 3; k < (at + count) * 3; k += 3) {
+    n.set(...half.map((h, c) => (pos[k + c] - lo[c]) / h - 1));
+    const depth = Math.min(1, n.length()), up = (n.y + 1) / 2;
+    n.set(n.x, n.y * 0.9 + 0.35, n.z).normalize().multiplyScalar(1.1);
+    // Leaves and clumps add their own direction; the ones that face inwards are turned round.
+    const out = n.x * nor[k] + n.y * nor[k + 1] + n.z * nor[k + 2] < 0 ? -1 : 1;
+    n.x += out * nor[k]; n.y += out * nor[k + 1]; n.z += out * nor[k + 2];
+    n.normalize().toArray(nor, k);
+    const shade = (0.38 + 0.62 * depth * depth) * (0.62 + 0.45 * up);
+    for (let c = 0; c < 3; c++) col[k + c] *= shade;
+  }
+}
+
 /** Keeps every fourth leaf and doubles its size. Leaves are separate quads (two triangles each). */
 function thinLeaves(indices, pos, at, out) {
   for (let t = 0; t + 5 < indices.length; t += 24) {
@@ -75,7 +102,7 @@ function thinLeaves(indices, pos, at, out) {
 /** aWind = (how far the vertex may move, kind). Cloth hangs from its low-x edge, piece by piece. */
 function windWeights(name, index, count, pos, wind, at) {
   if (!name.startsWith('Cloth')) {
-    for (let i = 0; i < count; i++) wind.set([Math.max(0, pos[(at + i) * 3 + 1]) * (name === 'Leaf' ? 0.012 : 0.09), 1], (at + i) * 2);
+    for (let i = 0; i < count; i++) wind.set([Math.max(0, pos[(at + i) * 3 + 1]) * (name === 'Leaf' ? 0.012 : name.startsWith('Crown') ? 0.005 : 0.09), name.startsWith('Crown') ? (name === 'CrownPine' ? 3 : 2) : 1], (at + i) * 2);
     return;
   }
   const parent = Array.from({ length: count }, (_, i) => i);
@@ -84,6 +111,42 @@ function windWeights(name, index, count, pos, wind, at) {
   const min = new Map();
   for (let i = 0; i < count; i++) min.set(find(i), Math.min(min.get(find(i)) ?? Infinity, pos[(at + i) * 3]));
   for (let i = 0; i < count; i++) wind.set([pos[(at + i) * 3] - min.get(find(i)), 0], (at + i) * 2);
+}
+
+/** Two tiling layers, broad leaves and pine needles: brightness in red, holes in alpha. */
+let leafLayers;
+function leafTexture() {
+  if (leafLayers) return leafLayers;
+  const n = 512, data = new Uint8Array(n * n * 8);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (const layer of [0, 1]) {
+    const canvas = Object.assign(document.createElement('canvas'), { width: n, height: n }), c = canvas.getContext('2d', { willReadFrequently: true });
+    const total = layer ? 900 : 620;
+    for (let i = 0; i < total; i++) {
+      const x = rnd() * n, y = rnd() * n, turn = rnd() * 6.283, l = layer ? 46 + rnd() * 40 : 26 + rnd() * 20, w = layer ? 2.2 : l * 0.27;
+      const tone = 60 + 150 * (i / total) + 45 * (rnd() - 0.5); // later leaves lie on top and catch more light
+      for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) {
+        if (x + ox < -99 || x + ox > n + 99 || y + oy < -99 || y + oy > n + 99) continue;
+        c.setTransform(Math.cos(turn), Math.sin(turn), -Math.sin(turn), Math.cos(turn), x + ox, y + oy);
+        for (const half of [1, -1]) {
+          c.fillStyle = `rgb(${tone * (half > 0 ? 1 : 0.8)},0,0)`;
+          c.beginPath();
+          c.moveTo(-l / 2, 0);
+          c.quadraticCurveTo(-l * 0.05, half * w * 1.5, l / 2, 0);
+          c.fill();
+        }
+      }
+    }
+    data.set(c.getImageData(0, 0, n, n).data, layer * n * n * 4);
+  }
+  leafLayers = new THREE.DataArrayTexture(data, n, n, 2);
+  leafLayers.wrapS = leafLayers.wrapT = THREE.RepeatWrapping;
+  leafLayers.magFilter = THREE.LinearFilter;
+  leafLayers.minFilter = THREE.LinearMipmapLinearFilter;
+  leafLayers.generateMipmaps = true;
+  leafLayers.needsUpdate = true;
+  return leafLayers;
 }
 
 const WIND = /* glsl */`
@@ -95,13 +158,13 @@ const WIND = /* glsl */`
     // Cloth ripples outwards from the pole; leaves only tremble.
     vec3 cloth = vec3( - abs( sin( t * 0.5 ) ) * 0.10, sin( t * 0.7 + w.x * 5.0 ) * 0.07 - 0.10, sin( t - w.x * 9.0 ) * 0.38 ) * w.x;
     vec3 leaf = vec3( sin( t * 1.1 + at.y * 3.0 ), sin( t * 1.7 + at.x * 5.0 ) * 0.5, cos( t * 1.3 + at.y * 2.0 ) ) * w.x;
-    return mix( cloth, leaf, w.y ) * gust;
+    return mix( cloth, leaf, min( w.y, 1.0 ) ) * gust;
   }
 `;
 
 /** Creates the two materials that all props share. */
-export async function propMaterials(env) {
-  const layers = await loadLayers();
+export async function propMaterials(env, look) {
+  const layers = await loadLayers(look.layers);
   const solid = env.patch(new THREE.MeshStandardMaterial({ vertexColors: true }), {
     key: 'prop',
     extend: (shader) => {
@@ -160,16 +223,42 @@ export async function propMaterials(env) {
   const softOptions = {
     key: 'soft',
     extend: (shader) => {
+      shader.uniforms.uNoise = { value: layers.noise };
+      shader.uniforms.uLeaves = { value: leafTexture() };
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\n${WIND}`)
+        .replace('#include <common>', `#include <common>\nvarying vec2 vCrown; varying vec3 vLeafPos; varying vec3 vLeafN;\n${WIND}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           #ifdef USE_INSTANCING
             transformed += windOffset( instanceMatrix[ 3 ].xyz + position, aWind );
+            vLeafPos = position * length( instanceMatrix[ 0 ].xyz ); vLeafN = normal;
+            vCrown = vec2( aWind.y - 1.0, fract( instanceMatrix[ 3 ].x * 0.731 + instanceMatrix[ 3 ].z * 0.417 ) );
           #else
             transformed += windOffset( position, aWind );
+            vCrown = vec2( 0.0 ); vLeafPos = position; vLeafN = normal;
           #endif`);
       // Thin cloth and leaves let some sun through.
-      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\nvarying vec2 vCrown; varying vec3 vLeafPos; varying vec3 vLeafN;\nuniform sampler2D uNoise; uniform highp sampler2DArray uLeaves;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 crownBump = vec3( 0.0 );
+          if ( vCrown.x > 0.5 ) {
+            vec3 a = abs( vLeafN ) * vec3( 1.0, 0.55, 1.0 ); // the normals lean upwards, see shadeCrown
+            vec2 uv = a.y > a.x && a.y > a.z ? vLeafPos.xz : a.x > a.z ? vLeafPos.zy : vLeafPos.xy;
+            // No two trees have the same green, and clumps of leaves break up smooth shapes.
+            float clumps = texture2D( uNoise, uv * 0.17 + vCrown.y * 3.0 ).r;
+            diffuseColor.rgb *= mix( vec3( 0.78, 0.86, 0.9 ), vec3( 1.32, 1.12, 0.85 ), vCrown.y ) * ( 0.55 + 0.9 * smoothstep( 0.28, 0.72, clumps ) );
+            vec4 tufts = texture2D( uNoise, uv * 0.43 + vCrown.y );
+            crownBump = ( tufts.rgb - 0.5 ) * 2.6;
+            diffuseColor.rgb *= 0.45 + 1.1 * smoothstep( 0.3, 0.7, tufts.a );
+            // Leaves painted on the crown, with holes between them. Far away the holes close,
+            // so a distant forest stays dense and hides what is behind it.
+            vec4 leaves = texture( uLeaves, vec3( uv * 0.62 + vCrown.y, vCrown.x > 1.5 ? 1.0 : 0.0 ) );
+            if ( leaves.a < 0.5 * smoothstep( 95.0, 45.0, length( vViewPosition ) ) ) discard;
+            diffuseColor.rgb *= mix( 0.55, 0.3 + 1.6 * leaves.r, leaves.a );
+          }`)
+        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+          if ( vCrown.x > 0.5 ) normal = normalize( normal * faceDirection + crownBump );`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * 0.22 * sampleTerrainLight( vWorld ).r;`);
     },
   };
@@ -177,10 +266,16 @@ export async function propMaterials(env) {
   return { solid, soft };
 }
 
-/** Returns { name: { near: { solid?, soft? }, far: { solid?, soft? } } } geometries for a prop file. */
+/**
+ * Returns { name: { near, far, low? } } for a prop file, each { solid?, soft? } geometries.
+ * `name__mid` and `name__low` in the file are the reduced versions; without them the far one is thinned here.
+ */
 export async function loadProps(file) {
   const scene = await loadModel(file);
-  return Object.fromEntries(scene.children.map((o) => [o.name, { near: mergeProp(o), far: mergeProp(o, true) }]));
+  const named = Object.fromEntries(scene.children.map((o) => [o.name, o])), low = (o) => (o ? { low: mergeProp(o) } : {});
+  return Object.fromEntries(scene.children.filter((o) => !o.name.includes('__')).map((o) => [o.name, {
+    near: mergeProp(o), far: named[`${o.name}__mid`] ? mergeProp(named[`${o.name}__mid`]) : mergeProp(o, true), ...low(named[`${o.name}__low`]),
+  }]));
 }
 
 const LUNGTA = [[0.03, 0.12, 0.42], [0.78, 0.76, 0.7], [0.5, 0.035, 0.03], [0.03, 0.26, 0.09], [0.75, 0.46, 0.04]]; // blue white red green yellow

@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { BACKDROP_SCALE } from '../core/engine.js';
 import { loadLayers } from './terrain.js';
 
-/** The real mountains around the play area (64 km across), drawn at 1:20 in the backdrop scene. */
-export async function createBackdrop(env, { n, cell, heights, light }) {
+// The middle hills are forest and terraces up to the tree line.
+const GREEN_HILLS = `dry = mix( mix( vec3( 0.075, 0.10, 0.035 ), vec3( 0.16, 0.155, 0.065 ), smoothstep( 0.5, 0.7, b.b ) ), dry * 0.7, smoothstep( 3300.0, 4100.0, altitude ) );`;
+
+/** The real mountains around the play area drawn at 1:20 in the backdrop scene. */
+export async function createBackdrop(env, { n, cell, heights, light }, look) {
   const s = 1 / BACKDROP_SCALE, min = -((n - 1) * cell) / 2;
   const pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), lit = new Uint8Array(n * n * 2);
   const h = (x, z) => heights[Math.min(n - 1, Math.max(0, z)) * n + Math.min(n - 1, Math.max(0, x))];
@@ -18,9 +21,9 @@ export async function createBackdrop(env, { n, cell, heights, light }) {
     position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nor, 3), aLight: new THREE.BufferAttribute(lit, 2, true),
   };
 
-  const { noise } = await loadLayers();
+  const { noise } = await loadLayers(look.layers);
   const material = env.patch(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
-    key: 'backdrop', backdrop: true,
+    key: `backdrop-${look.key}`, backdrop: true,
     extend: (shader) => {
       shader.uniforms.uNoise = { value: noise };
       shader.uniforms.uBase = { value: env.baseAltitude };
@@ -42,6 +45,7 @@ export async function createBackdrop(env, { n, cell, heights, light }) {
             n = normalize( n + vec3( rough.x, 0.0, rough.y ) * ( 0.32 + 2.2 * steep ) );
             vec3 dry = mix( vec3( 0.37, 0.27, 0.165 ), vec3( 0.35, 0.20, 0.12 ), smoothstep( 0.45, 0.65, a.r ) );
             dry = mix( dry, vec3( 0.42, 0.35, 0.24 ), smoothstep( 0.5, 0.7, b.b ) * 0.6 );
+            ${look.key === 'highway' ? GREEN_HILLS : ''}
             vec3 rock = mix( dry, vec3( 0.20, 0.185, 0.175 ), smoothstep( 4300.0, 5300.0, altitude ) );
             float snow = smoothstep( 5050.0, 5750.0, altitude + ( a.g - 0.5 ) * 900.0 + ( b.a - 0.5 ) * 700.0 + n.z * -260.0 );
             snow *= smoothstep( 0.62, 0.30, steep + ( c.b - 0.5 ) * 0.35 );

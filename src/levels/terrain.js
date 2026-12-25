@@ -1,19 +1,18 @@
 import * as THREE from 'three';
 import { RAPIER } from '../core/physics.js';
 import { valueNoise } from './fields.js';
-import { TERRAIN_FRAGMENT_PARS, TERRAIN_ALBEDO } from './terrainShader.js';
 
 const CHUNK = 64; // cells per chunk side
 const LOD_STEP = [1, 2, 4, 8];
 const LOD_RANGE = [260, 750, 1700, Infinity];
 export const ROAD_RANGE = 16; // metres covered by the 8-bit road distance
 
-const LAYERS = ['rocky_trail', 'gravelly_sand', 'ganges_river_pebbles', 'cliff_side', 'rustic_stone_wall'];
-let layerCache;
+const layerCache = new Map();
 
-/** Loads the ground layers as two array textures: colour, and normal XY + roughness. */
-export function loadLayers() {
-  return (layerCache ??= (async () => {
+/** Loads ground layers as two array textures: colour, and normal XY + roughness. Kept for the next visit. */
+export function loadLayers(LAYERS) {
+  const key = LAYERS.join();
+  if (!layerCache.has(key)) layerCache.set(key, (async () => {
     const base = `${import.meta.env.BASE_URL}assets/textures/`;
     const stack = async (suffix, colorSpace) => {
       const size = 1024;
@@ -36,9 +35,11 @@ export function loadLayers() {
       return t;
     };
     const [color, nr] = await Promise.all([stack('_color.webp', THREE.SRGBColorSpace), stack('_nr.jpg', THREE.NoColorSpace)]);
-    return { color, nr, noise: noiseTexture() };
+    return { color, nr, noise: (noise ??= noiseTexture()) };
   })());
+  return layerCache.get(key);
 }
+let noise;
 
 /** 256² tileable noise with four independent channels. */
 function noiseTexture() {
@@ -64,6 +65,9 @@ function noiseTexture() {
   t.needsUpdate = true;
   return t;
 }
+
+// Beyond the single trees (metres, times the quality's view scale) forest ground rises into a canopy.
+const CANOPY = [260, 420];
 
 function gridGeometry(step) {
   const n = CHUNK / step, pos = [], idx = [];
@@ -99,16 +103,16 @@ function gridGeometry(step) {
  * Heightfield terrain. Chunks are instanced flat grids that the vertex shader
  * lifts from a height texture, so the whole terrain is four draw calls.
  *
- * Masks (RGBA8 per cell): R road distance (0..16 m), G riverbed weight,
- * B water depth, A farmland weight. Light: see bakeLight().
+ * Masks (RGBA8 per cell): R road distance (0..16 m); G, B and A mean what the look says.
+ * Light: see bakeLight(). A look (looks.js) holds the ground textures and shader of a place.
  */
 export class Terrain {
-  static async create(env, data) {
-    return new Terrain(env, data, await loadLayers());
+  static async create(env, data, look) {
+    return new Terrain(env, data, look, await loadLayers(look.layers));
   }
 
-  constructor(env, { n, cell, heights, masks, light, palette = 0 }, layers) {
-    Object.assign(this, { n, cell, heights, masks });
+  constructor(env, { n, cell, heights, masks, light }, look, layers) {
+    Object.assign(this, { n, cell, heights, masks, look });
     this.size = (n - 1) * cell;
     this.min = -this.size / 2;
     const tex = (data, format, type, filter) => {
@@ -126,25 +130,27 @@ export class Terrain {
     const pad = cell / 2, full = n * cell;
     env.setTerrainLight(this.textures[2], this.min - pad, this.min - pad, full, full);
 
+    this.canopy = { value: new THREE.Vector2(...CANOPY) };
     this.material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     env.patch(this.material, {
-      key: 'terrain',
+      key: `terrain-${look.key}`,
       extend: (shader) => {
         Object.assign(shader.uniforms, {
           uHeight: { value: this.textures[0] }, uMasks: { value: this.textures[1] },
           uLayers: { value: layers.color }, uLayersNR: { value: layers.nr }, uNoise: { value: layers.noise },
-          uGrid: { value: new THREE.Vector3(this.min, cell, n) }, uPalette: { value: palette },
+          uGrid: { value: new THREE.Vector3(this.min, cell, n) }, uCanopy: this.canopy,
         });
         shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nuniform highp sampler2D uHeight;\nuniform vec3 uGrid;')
+          .replace('#include <common>', '#include <common>\nuniform highp sampler2D uHeight;\nuniform sampler2D uMasks;\nuniform vec3 uGrid;\nuniform vec2 uCanopy;')
           .replace('#include <begin_vertex>', `
             vec3 transformed = position;
             vec2 gridPos = ( instanceMatrix * vec4( position.x, 0.0, position.z, 1.0 ) ).xz;
             ivec2 texel = clamp( ivec2( floor( ( gridPos - uGrid.x ) / uGrid.y + 0.5 ) ), ivec2( 0 ), ivec2( int( uGrid.z ) - 1 ) );
-            transformed.y = texelFetch( uHeight, texel, 0 ).r - position.y;`);
+            transformed.y = texelFetch( uHeight, texel, 0 ).r - position.y;
+            ${look.lift ?? ''}`);
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${TERRAIN_FRAGMENT_PARS}`)
-          .replace('#include <map_fragment>', TERRAIN_ALBEDO)
+          .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${look.pars}`)
+          .replace('#include <map_fragment>', look.albedo)
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = groundRoughness;')
           .replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( groundNormal, 0.0 ) ).xyz );');
       },
@@ -182,6 +188,7 @@ export class Terrain {
   /** Chooses a detail level for every visible chunk. */
   update(camera, viewScale = 1) {
     camera.updateMatrixWorld();
+    this.canopy.value.set(...CANOPY).multiplyScalar(viewScale);
     this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const l of this.lods) l.count = 0;
     const m = new THREE.Matrix4();
@@ -210,19 +217,17 @@ export class Terrain {
     return out.set(this.heightAt(x - e, z) - this.heightAt(x + e, z), 2 * e, this.heightAt(x, z - e) - this.heightAt(x, z + e)).normalize();
   }
 
-  /** Nearest mask texel: { road (m), river 0..1, water 0..1, farm 0..1 }. */
+  /** Nearest mask texel: road distance in metres, and the look's three weights (0..1) by name. */
   maskAt(x, z) {
     const { n, cell, masks, min } = this;
     const xi = Math.min(n - 1, Math.max(0, Math.round((x - min) / cell))), zi = Math.min(n - 1, Math.max(0, Math.round((z - min) / cell)));
     const k = (zi * n + xi) * 4;
-    return { road: (masks[k] / 255) * ROAD_RANGE, river: masks[k + 1] / 255, water: masks[k + 2] / 255, farm: masks[k + 3] / 255 };
+    const [a, b, c] = this.look.masks;
+    return { road: (masks[k] / 255) * ROAD_RANGE, [a]: masks[k + 1] / 255, [b]: masks[k + 2] / 255, [c]: masks[k + 3] / 255 };
   }
 
   surfaceAt(x, z) {
-    const m = this.maskAt(x, z);
-    if (m.road < 3.4) return 'road';
-    if (m.water > 0.3) return 'water';
-    return m.river > 0.4 ? 'gravel' : 'dirt';
+    return this.look.surface(this.maskAt(x, z));
   }
 
   addCollider(world) {

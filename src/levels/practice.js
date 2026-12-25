@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Environment } from '../core/environment.js';
 import { Terrain, ROAD_RANGE } from './terrain.js';
 import { bakeLight, distanceField, fbm, resample, smoothstep } from './fields.js';
+import { LOOKS } from './looks.js';
 import { SUNS, sunVector } from './sun.js';
 
 const CIRCUIT = [[0, -130], [70, -128], [128, -90], [120, -30], [62, -8], [70, 48], [130, 84], [96, 140], [20, 132], [-18, 78], [-70, 70], [-128, 104], [-150, 40], [-104, -10], [-128, -70], [-72, -122]];
@@ -27,7 +28,7 @@ export async function createPracticeLevel(engine) {
     heights[k] = h;
     masks[k * 4] = Math.min(255, (dist[k] / ROAD_RANGE) * 255);
   }
-  const terrain = await Terrain.create(env, { n, cell, heights, masks, light: bakeLight(heights, n, cell, sunVector('practice')) });
+  const terrain = await Terrain.create(env, { n, cell, heights, masks, light: bakeLight(heights, n, cell, sunVector('practice')) }, LOOKS.canyon);
   engine.scene.add(terrain.group);
 
   const gates = [];

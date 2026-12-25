@@ -4,7 +4,7 @@ import { getBest } from '../core/storage.js';
 import { BINDABLE, RESERVED, defaultKeys, keyName } from '../core/input.js';
 import { routeProfile, profilePath, nearestIndex } from './route.js';
 
-const PLACES = { mustang: 'Upper Mustang', practice: 'Practice ground' };
+const PLACES = { mustang: 'Upper Mustang', 'bp-highway': 'BP Highway', practice: 'Practice' };
 const MODES = { free: 'Free ride', trial: 'Time trial' };
 const TABS = { graphics: 'Graphics', sound: 'Sound', riding: 'Riding', keys: 'Keys' };
 const QUALITIES = { low: ['Low', 'Runs well on laptops without a graphics card'], medium: ['Medium', 'Adds soft contact shadows and glow'], high: ['High', 'Sharper, with longer shadows and more plants and stones'] };
@@ -176,7 +176,7 @@ export class Shell {
     const body = {
       graphics: () => `${this.#segments('quality', Object.entries(QUALITIES).map(([k, [l]]) => [k, l]), 'Quality')}<p class="blurb">${QUALITIES[settings.quality][1]}.</p>
         ${this.#toggle('steadyFps', 'Steady frame rate', 'Lowers the resolution when the game slows down')}<p class="chip">Drawing with ${esc(this.actions.chip())}. If your computer has a faster graphics card, choose it for this browser in the system settings.</p>`,
-      sound: () => this.#slider('volume', 'Everything') + this.#slider('engineVolume', 'Engine') + this.#slider('worldVolume', 'Wind, tyres and bells'),
+      sound: () => this.#slider('volume', 'Everything') + this.#slider('engineVolume', 'Engine') + this.#slider('worldVolume', 'Wind, tyres, bells and birds'),
       riding: () => this.#slider('steering', 'Steering response', 50, 150) + this.#toggle('cameraMotion', 'Camera vibration', 'The view trembles a little at speed'),
       keys: () => `<ul class="keys">${Object.entries(BINDABLE).map(([k, [label]]) => `<li><span>${label}</span><button data-do="bind" data-value="${k}" aria-label="${label}: ${keyName(settings.keys[k])}. Change key" class="${this.binding === k ? 'wait' : ''}">${this.binding === k ? 'Press a key' : esc(keyName(settings.keys[k]))}</button></li>`).join('')}</ul>
         <p class="blurb" role="status">${esc(this.notice || 'The arrow keys always steer, accelerate and brake. Esc or P pauses.')}</p><button class="plain" data-do="resetKeys">Reset all keys</button>

@@ -73,6 +73,7 @@ export class GameAudio {
     this.tyres = this.#noise('bandpass', 300, 0.5);
     this.skid = this.#noise('bandpass', 900, 0.6);
     this.bellTimer = 2;
+    this.birdTimer = 1;
     this.applyVolume();
     if (this.riding) this.setRiding(true);
   }
@@ -142,7 +143,7 @@ export class GameAudio {
     set(this.wind.gain.gain, 0.5 * s ** 1.7);
     set(this.wind.filter.frequency, 260 + 900 * s);
     set(this.gusts.gain.gain, 0.035 + 0.025 * Math.sin(now * 0.43) * Math.sin(now * 0.17), 0.3);
-    const rough = { road: 0.7, dirt: 1, gravel: 1.5, water: 1.6, air: 0 }[vehicle.surface];
+    const rough = { paved: 0.4, road: 0.7, dirt: 1, gravel: 1.5, water: 1.6, air: 0 }[vehicle.surface];
     set(this.tyres.gain.gain, Math.min(s * 2, 1) * 0.34 * rough);
     set(this.tyres.filter.frequency, vehicle.surface === 'water' ? 1300 : 220 + 420 * s);
     set(this.skid.gain.gain, vehicle.grounded ? Math.min(vehicle.slip / 5, 1) * 0.3 : 0);
@@ -154,6 +155,35 @@ export class GameAudio {
       if (shrineDistance < 60) this.tone([1568, 1760, 2093, 2349][Math.floor(Math.random() * 4)], 2.4, 0.03 * (1 - shrineDistance / 60), 'sine', this.world);
       this.bellTimer = 0.6 + Math.random() * 2.2;
     }
+  }
+
+  /** Birdsong for forest levels. Birds fall silent as the vehicle rushes past. */
+  birds(dt, speed) {
+    if (!this.ctx) return;
+    this.birdTimer -= dt;
+    if (this.birdTimer > 0) return;
+    this.birdTimer = 0.7 + Math.random() * 2.6;
+    const { ctx } = this, start = ctx.currentTime, level = (0.012 + 0.03 * Math.random()) * Math.max(0.25, 1 - speed / 22);
+    const out = ctx.createStereoPanner();
+    out.pan.value = Math.random() * 1.6 - 0.8;
+    out.connect(this.world);
+    /** One whistle that glides from f0 to f1. */
+    const note = (at, f0, f1, length, k = 1) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = start + at;
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f1, t + length);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(level * k, t + length * 0.25);
+      g.gain.linearRampToValueAtTime(0, t + length);
+      o.connect(g).connect(out);
+      o.start(t);
+      o.stop(t + length);
+    };
+    const kind = Math.random(), f = 2600 + Math.random() * 1700;
+    if (kind < 0.16) for (let i = 0; i < 5; i++) { note(i * 0.62, 900 + i * 45, 1000 + i * 55, 0.13, 1.1); note(i * 0.62 + 0.16, 1080 + i * 55, 1480 + i * 70, 0.26, 1.3); } // koel: rising calls
+    else if (kind < 0.5) for (let i = 0; i < 3 + Math.random() * 5; i++) note(i * 0.115, f, f * (0.72 + Math.random() * 0.2), 0.075);
+    else if (kind < 0.8) { note(0, f * 0.8, f, 0.16); note(0.2, f * 1.05, f * 0.86, 0.2); if (kind > 0.65) note(0.46, f * 0.8, f * 0.98, 0.24); }
+    else for (let i = 0; i < 11; i++) note(i * 0.052, f * 1.15, f * 1.02, 0.04, 0.7);
   }
 
   tone(hz, seconds, level, type = 'sine', to = this.master, delay = 0) {

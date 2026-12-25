@@ -62,7 +62,7 @@ export class ChaseCamera {
       camera.fov += (56 + s * 26 - camera.fov) * (this.first ? 1 : damp(3, dt));
     }
     // Road buzz grows with speed; smooth noise, so it reads as vibration and not as jitter.
-    const buzz = this.motion * s * s * (surface === 'road' ? 0.008 : 0.014);
+    const buzz = this.motion * s * s * (surface === 'paved' ? 0.004 : surface === 'road' ? 0.008 : 0.014);
     this.t = (this.t ?? 0) + dt;
     if (surface !== 'air') camera.position.y += buzz * (Math.sin(this.t * 61) + Math.sin(this.t * 43.7));
     if (this.shake > 0.002) {

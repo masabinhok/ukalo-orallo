@@ -10,7 +10,7 @@ import './ui/style.css';
 // `?play` skips the menus; the automated checks use it together with `?autopilot`.
 const query = new URLSearchParams(location.search);
 const settings = loadSettings();
-const LEVEL_IDS = ['mustang', 'practice'];
+const LEVEL_IDS = ['mustang', 'bp-highway', 'practice'];
 for (const [k, valid] of [['quality', Object.keys(QUALITY)], ['vehicle', Object.keys(VEHICLES)], ['level', LEVEL_IDS]]) {
   if (valid.includes(query.get(k))) settings[k] = query.get(k);
   if (!valid.includes(settings[k])) settings[k] = { quality: suggestQuality(), vehicle: 'motorbike', level: 'mustang' }[k];
@@ -109,6 +109,7 @@ try {
     if (frames++ > 1) window.__ready = true;
     if (frames % 20 === 0) near = shrineDistance();
     audio.update(dt, game.vehicle, game.vehicleId, near);
+    if (game.level.birds && game.riding) audio.birds(dt, Math.abs(game.vehicle.speed));
     const c = game.race?.state === 'countdown' && game.riding ? Math.ceil(game.race.countdown) : 0;
     if (c && c !== count) audio.countdown();
     count = c;

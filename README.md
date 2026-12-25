@@ -1,6 +1,6 @@
 # Ukalo Orallo (उकालो ओरालो)
 
-*Uphill, downhill.* A browser riding game set in Upper Mustang, Nepal. Take a motorbike or a scooter along 5.6 km of the real Beni–Lo Manthang road, past Chhusang and the red cliffs of the Kali Gandaki, or leave the road and explore.
+*Uphill, downhill.* A browser riding game set in Nepal. Take a motorbike or a scooter along two real roads: past Chhusang and the red cliffs of the Kali Gandaki in Upper Mustang, or up the forest hairpins of the BP Highway to Sindhuli Gadhi. Or leave the road and explore.
 
 **[Play it in your browser](https://masabinhok.github.io/ukalo-orallo/)** (made for desktop Chrome and other Chromium browsers)
 
@@ -9,12 +9,15 @@
 | | |
 |---|---|
 | ![Riding beside the Kali Gandaki](docs/screenshots/ride.jpg) | ![Chorten and prayer flags near Chhusang](docs/screenshots/chorten.jpg) |
+| ![A hairpin on the BP Highway](docs/screenshots/highway-hairpin.jpg) | ![Climbing towards Sindhuli Gadhi](docs/screenshots/highway-ride.jpg) |
+| ![Tea house and fort ruins at the pass](docs/screenshots/highway-fort.jpg) | ![BP Highway in the menu](docs/screenshots/highway-title.jpg) |
 | ![Time trial through the village](docs/screenshots/village.jpg) | ![Helmet view on the scooter](docs/screenshots/helmet.jpg) |
 
 ## What is in the game
 
 - **Upper Mustang**, 4 × 4 km of terrain built from satellite elevation data, with the road, river and villages where they really are. The snow peaks on the horizon come from the same data.
-- **Free ride** over the whole map, and a **time trial** with ten checkpoints. Your best time is saved in the browser for each vehicle.
+- **The BP Highway**, another 4 × 4 km square: a narrow paved road that climbs 275 m through pine and broadleaf forest, between stone walls and tea houses, to the fort ruins at the pass. Road and houses follow OpenStreetMap; the ruins are imagined and stand where you can see them from the road.
+- **Free ride** over the whole map of each place, and a **time trial** with ten checkpoints. Your best time is saved in the browser for each vehicle.
 - **Two vehicles** with different handling. The motorbike is faster and steadier on dirt. The scooter pulls away quicker, turns tighter and slides more.
 - **A practice ground**: a small made-up dirt circuit with jumps.
 
@@ -49,8 +52,8 @@ Everything the game needs is in the repository. These scripts recreate the asset
 | Command | Does |
 |---|---|
 | `node scripts/fetch-assets.mjs` | Downloads and converts the sky and textures |
-| `node scripts/build-level.mjs mustang` | Builds the terrain from elevation and map data |
-| `blender --background --factory-startup --python scripts/blender/vehicles.py -- "$PWD"` | Builds the motorbike, scooter and rider (`props.py` for the village) |
+| `node scripts/build-level.mjs mustang` (or `bp-highway`) | Builds the terrain from elevation and map data |
+| `blender --background --factory-startup --python scripts/blender/vehicles.py -- "$PWD"` | Builds the motorbike, scooter and rider (`props.py` for Mustang, `highway_props.py` for the forest and the highway) |
 | `node scripts/optimize-models.mjs` | Compresses the models |
 
 Checks, using headless Chromium on the built game (`npx playwright install chromium-headless-shell` once, then `npm run build`):
@@ -59,6 +62,18 @@ Checks, using headless Chromium on the built game (`npx playwright install chrom
 |---|---|
 | `node scripts/verify.mjs --level mustang --trial` | Rides the time trial on both vehicles |
 | `node scripts/shell-check.mjs /tmp` | Clicks through every menu |
+
+Set `CHROME` to a full Chromium to let the checks draw on an NVIDIA card, and run `node scripts/perf.mjs` to measure frame rates.
+
+## Frame rate
+
+Measured at 1920 × 1080 on one laptop, in live play. The percentage is the resolution the game settles at to keep its pace.
+
+| | Upper Mustang | BP Highway |
+|---|---|---|
+| RTX 4060, High | 60 fps, 100 % | 60 fps, 100 % |
+| Intel UHD, Low | 60 fps, 90 % | 60 fps, 90 % |
+| Intel UHD, Medium | 60 fps, 70 % | 60 fps, 60–70 % |
 
 ## How it is made
 
@@ -70,6 +85,6 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 
 The code is under the [MIT licence](LICENSE).
 
-## Next: Milestone 2
+## Next: Milestone 3
 
-The BP Highway below Sindhuli Gadhi: a narrow paved road with hairpins through green forest. Later: a Kathmandu gully, Nagarkot, traffic and a level map of Nepal.
+Buses, trucks and motorbikes to share the BP Highway with, and a third place: a Kathmandu gully or the road to Nagarkot. Later: a map of Nepal to choose places from.

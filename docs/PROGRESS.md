@@ -25,7 +25,14 @@ Milestone 1 finished on 2026-12-25. Playable at https://masabinhok.github.io/uka
 # Milestone 2: BP Highway
 
 - [x] A. Check the tools and measure the baseline: Upper Mustang at 1080p gives 60 fps on the RTX 4060 (High, full resolution); on Intel UHD 54 (Low) and 59 (Medium), both at the 60 % resolution floor, and 30 in one Medium run while other programs used the chip. No headroom on Intel, so the forest must be light.
-- [ ] B. Terrain and road
-- [ ] C. Models and forest
-- [ ] D. The ride and the time trial
-- [ ] E. Menus, checks, deployment
+- [x] B. Terrain and road: `build-level.mjs` builds any level; asphalt, edge line, drains, retaining walls, guard stones, parapets
+- [x] C. Models and forest: two broadleaf trees and a pine in three detail levels, undergrowth, hill houses, tea house, distance stones, fort ruins
+- [x] D. The ride: `paved` surface, ten checkpoints. Autopilot times: motorbike 5:15.2, scooter 5:51.1, no resets; slowest point in any bend 26 and 23 km/h
+- [x] E. Menus, birdsong, checks, documents, deployment
+
+Milestone 2 finished on 2026-12-25. Final frame rates at 1080p are in the README. The skipped hidden mountains and simpler sky reflection also lifted Upper Mustang on Intel from the 60 % floor to 90 % (Low) and 70 % (Medium).
+
+## Not tested
+
+- Birdsong and tyre sound by ear, the highway ridden by hand, a physical gamepad, and Firefox.
+- Medium on Intel is at its limit on the highway: it holds 70 % at first and drops to 60 % after a dense stretch.

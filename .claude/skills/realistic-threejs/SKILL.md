@@ -66,6 +66,13 @@ Read `references/blender-export.md` before modelling or exporting.
 
 Under 1.5 M visible triangles, 300 draw calls and 150 MB per level; the Mustang level downloads about 17 MB of assets. `renderer.info` counts shadow passes as well, so a cascade multiplies whatever casts shadows. When the count explodes, look at shadow casters first: letting only props within about 120 m cast shadows took the village from 7.3 M to 2.1 M.
 
+Savings that did not change the picture, found by switching off one part at a time on the Intel chip:
+
+- Draw no backdrop triangles under the playable square, props before terrain, and props nearest first.
+- On very rough surfaces take the sky reflection from the ambient light (`matt` in `env.patch`).
+- Cast tree shadows with the middle detail level (`withShadowShape` in `instances.js`).
+- Give distant trees a material without `discard`: with it, the chip cannot skip hidden pixels.
+
 Adaptive resolution (`keepPace` in `engine.js`) lowers the pixel ratio in steps of 0.1–0.2, down to 60 %, when a second averages over 18.5 ms. It never climbs back to a size that was too slow. On Intel UHD at 1080p this took Medium from 29 to 60 fps at 70 %. Laptops with two chips often give the browser the slow one, so measure on both with `scripts/perf.mjs`.
 
 ## Check by looking

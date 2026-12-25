@@ -1,0 +1,220 @@
+import * as THREE from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { CSM } from 'three/addons/csm/CSM.js';
+import { BACKDROP_SCALE } from './engine.js';
+
+const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+white.needsUpdate = true;
+
+/**
+ * Sky, sun, cascaded shadows and aerial perspective for one level.
+ *
+ * Every lit material must go through `patch()`: it connects the material to the
+ * shadow cascades, the baked terrain light (sun and sky visibility) and the haze.
+ */
+export class Environment {
+  /**
+   * @param {object} o
+   * @param {string} o.hdri         equirectangular sky without ground
+   * @param {number} o.sunAzimuth   wanted sun direction, radians from +X towards +Z
+   * @param {number[]} o.ground     average ground albedo, used as bounce light
+   */
+  static async load(engine, o) {
+    const tex = await new HDRLoader().setDataType(THREE.FloatType).loadAsync(o.hdri);
+    return new Environment(engine, tex, o);
+  }
+
+  constructor(engine, sky, o) {
+    this.engine = engine;
+    this.#prepareSky(sky, o);
+
+    const { quality, scene, camera } = engine;
+    engine.exposure = o.exposure ?? 1;
+    this.csm = new CSM({
+      parent: scene, camera, cascades: quality.cascades, maxFar: quality.shadowFar, mode: 'practical',
+      shadowMapSize: quality.shadowMap, lightDirection: this.sunDirection.clone().negate(),
+      lightIntensity: o.sunIntensity ?? 4, lightNear: 1, lightFar: 900, lightMargin: 220, shadowBias: -0.00025,
+    });
+    this.csm.fade = true;
+    for (const l of this.csm.lights) {
+      l.color.set(o.sunColor ?? 0xfff0dc);
+      l.shadow.normalBias = 0.03;
+      l.shadow.radius = 1.6;
+    }
+    this.csm.updateFrustums();
+    this.fov = camera.fov;
+
+    this.uniforms = {
+      uSunDir: { value: this.sunDirection },
+      uHazeColor: { value: this.hazeColor },
+      uHazeSun: { value: this.hazeColor.clone().lerp(new THREE.Color(1.5, 1.25, 0.95), 0.55) },
+      // density per metre, height falloff per metre, reference height
+      uHaze: { value: new THREE.Vector3(o.haze?.density ?? 0.00012, o.haze?.falloff ?? 0.0007, o.haze?.base ?? 0) },
+      uTerrainLight: { value: white },
+      uTerrainRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+      uTime: { value: 0 },
+    };
+  }
+
+  #prepareSky(tex, o) {
+    const { width: w, height: h } = tex.image;
+    const src = tex.image.data;
+    let best = -1, sunX = 0, sunY = 0;
+    for (let i = 0; i < w * h; i++) {
+      const l = src[i * 4] + src[i * 4 + 1] + src[i * 4 + 2];
+      if (l > best) { best = l; sunX = i % w; sunY = Math.floor(i / w); }
+    }
+    // Roll the columns so the sun sits at the wanted azimuth, instead of rotating the map.
+    const wantX = Math.round(((o.sunAzimuth / (2 * Math.PI)) + 0.5) * w);
+    const shift = ((sunX - wantX) % w + w) % w;
+    const elevation = Math.PI * (0.5 - (sunY + 0.5) / h);
+    this.sunDirection = new THREE.Vector3(
+      Math.cos(elevation) * Math.cos(o.sunAzimuth), Math.sin(elevation), Math.cos(elevation) * Math.sin(o.sunAzimuth),
+    ).normalize();
+
+    const horizon = [0, 0, 0], band = Math.round(h * 0.03);
+    for (let y = h / 2 - band; y < h / 2; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) {
+      horizon[c] += Math.min(src[(y * w + x) * 4 + c], 4) / (band * w);
+    }
+    this.hazeColor = new THREE.Color(horizon[0] * 0.82, horizon[1] * 0.92, horizon[2] * 1.06);
+
+    const env = new Float32Array(src.length), bg = new Float32Array(src.length);
+    const g = o.ground ?? [0.4, 0.32, 0.24];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const d = (y * w + x) * 4;
+      const s = (y * w + ((x + shift) % w)) * 4;
+      for (let c = 0; c < 3; c++) {
+        // The directional light replaces the sun, so its peak is clamped in the reflections.
+        const below = y >= h / 2;
+        env[d + c] = below ? g[c] * 1.7 : Math.min(src[s + c], 9);
+        bg[d + c] = below ? this.hazeColor.toArray()[c] : Math.min(src[s + c], 40);
+      }
+      env[d + 3] = bg[d + 3] = 1;
+    }
+    const make = (data) => {
+      const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType, THREE.EquirectangularReflectionMapping);
+      t.flipY = tex.flipY;
+      t.minFilter = t.magFilter = THREE.LinearFilter;
+      t.colorSpace = THREE.LinearSRGBColorSpace;
+      t.needsUpdate = true;
+      return t;
+    };
+    const pmrem = new THREE.PMREMGenerator(this.engine.renderer);
+    const envTex = make(env);
+    this.envTarget = pmrem.fromEquirectangular(envTex);
+    envTex.dispose();
+    pmrem.dispose();
+    tex.dispose();
+    this.background = make(bg);
+    const { scene, backdrop } = this.engine;
+    scene.environment = backdrop.environment = this.envTarget.texture;
+    scene.environmentIntensity = backdrop.environmentIntensity = o.skyIntensity ?? 1;
+    backdrop.background = this.background;
+  }
+
+  /** Terrain light map: R = sun visibility, G = sky visibility, over a world-space rectangle. */
+  setTerrainLight(texture, minX, minZ, sizeX, sizeZ) {
+    this.uniforms.uTerrainLight.value = texture;
+    this.uniforms.uTerrainRect.value.set(minX, minZ, 1 / sizeX, 1 / sizeZ);
+  }
+
+  /**
+   * @param {THREE.Material} material
+   * @param {object} [o]
+   * @param {(shader) => void} [o.extend]  extra shader edits; runs before the shared ones
+   * @param {string} [o.key]               program cache key; needed with `extend`
+   * @param {boolean} [o.backdrop]         material lives in the 1:20 backdrop scene
+   */
+  patch(material, { extend, key = 'std', backdrop = false } = {}) {
+    if (material.userData.patched) return material;
+    material.userData.patched = true;
+    const lit = !material.isMeshBasicMaterial && !material.isPointsMaterial && !material.isSpriteMaterial;
+    if (lit && !backdrop) this.csm.setupMaterial(material);
+    const base = material.onBeforeCompile;
+    material.onBeforeCompile = (shader, renderer) => {
+      base?.call(material, shader, renderer);
+      Object.assign(shader.uniforms, this.uniforms);
+      extend?.(shader);
+      const scale = backdrop ? BACKDROP_SCALE.toFixed(1) : '1.0';
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <fog_pars_vertex>', 'varying vec3 vWorld;')
+        .replace('#include <fog_vertex>', 'vWorld = mvPosition.xyz * mat3( viewMatrix ) + cameraPosition;');
+      let f = shader.fragmentShader
+        .replace('#include <fog_pars_fragment>', HAZE_PARS)
+        .replace('#include <fog_fragment>', `gl_FragColor.rgb = applyHaze( gl_FragColor.rgb, vWorld, cameraPosition, ${scale} );`);
+      if (lit) {
+        const lights = THREE.ShaderChunk.lights_fragment_begin.replaceAll(
+          /getDirectionalLightInfo\((.*?)directLight \);/g, '$& directLight.color *= terrainLight.r;',
+        );
+        f = f
+          .replace('#include <lights_fragment_begin>', `
+            vec2 terrainLight = ${backdrop ? 'vec2( 1.0 )' : 'sampleTerrainLight( vWorld )'};
+            ${lights}`)
+          .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+            reflectedLight.indirectDiffuse *= terrainLight.g;
+            reflectedLight.indirectSpecular *= terrainLight.g;`);
+      }
+      shader.fragmentShader = f;
+    };
+    material.customProgramCacheKey = () => `ukalo-${key}-${backdrop}`;
+    return material;
+  }
+
+  patchTree(root) {
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) this.patch(m);
+    });
+    return root;
+  }
+
+  update(dt) {
+    this.uniforms.uTime.value += dt;
+    const { camera } = this.engine;
+    // Rebuilding the cascades is only needed when the field of view really changed.
+    if (Math.abs(camera.fov - this.fov) > 0.6) this.refresh();
+    camera.updateMatrixWorld();
+    this.csm.update();
+  }
+
+  refresh() {
+    this.fov = this.engine.camera.fov;
+    this.csm.updateFrustums();
+  }
+
+  dispose() {
+    this.csm.remove();
+    this.csm.dispose();
+    for (const l of this.csm.lights) l.dispose();
+    this.envTarget.dispose();
+    this.background.dispose();
+  }
+}
+
+const HAZE_PARS = /* glsl */`
+  varying vec3 vWorld;
+  uniform vec3 uSunDir;
+  uniform vec3 uHazeColor;
+  uniform vec3 uHazeSun;
+  uniform vec3 uHaze;
+  uniform sampler2D uTerrainLight;
+  uniform vec4 uTerrainRect;
+  uniform float uTime;
+  vec2 sampleTerrainLight( vec3 p ) {
+    return texture2D( uTerrainLight, ( p.xz - uTerrainRect.xy ) * uTerrainRect.zw ).rg;
+  }
+  // Aerial perspective: exponential haze that thins out with height, brighter towards the sun.
+  vec3 applyHaze( vec3 color, vec3 p, vec3 eye, float scale ) {
+    vec3 ray = ( p - eye ) * scale;
+    float dist = length( ray );
+    vec3 dir = ray / max( dist, 0.001 );
+    float slope = dir.y * uHaze.y;
+    float optical = abs( slope ) < 1e-6 ? dist : ( 1.0 - exp( - slope * dist ) ) / slope;
+    optical *= exp( - ( eye.y * scale - uHaze.z ) * uHaze.y );
+    // Blue light scatters most: far slopes turn blue before they fade out.
+    vec3 through = exp( - uHaze.x * optical * vec3( 0.72, 1.0, 1.45 ) );
+    float towardsSun = pow( max( dot( dir, uSunDir ), 0.0 ), 6.0 );
+    vec3 haze = mix( uHazeColor, uHazeSun, towardsSun * 0.6 );
+    return color * through + haze * ( 1.0 - through );
+  }
+`;

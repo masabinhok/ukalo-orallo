@@ -8,3 +8,5 @@
 - 2026-12-25 — The flat Phase 1 test ground became a small made-up basin with a dirt circuit. It runs on the same terrain code as Mustang and stays in the game as "Practice ground".
 - 2026-12-25 — Terrain does not cast real-time shadows. Its sun and sky visibility are baked into a map that every material reads; cascaded shadow maps cover the bike and props.
 - 2026-12-25 — Sky: Poly Haven "Kloofendal 48d Partly Cloudy (Pure Sky)", because it has no ground, clear contrast and a sun high enough to light the canyon floor.
+- 2026-12-25 — Rider arms are posed by two-bone IK in the game instead of a skinned armature: the hands stay exactly on the grips at any steering angle and the model stays a plain glTF.
+- 2026-12-25 — The vehicles use plain PBR materials without image textures; form, clear coat and ambient occlusion carry the look, and each model stays under 600 KB.

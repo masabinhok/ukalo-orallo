@@ -1,16 +1,21 @@
-Build Ukalo Orallo end to end without stopping to ask me anything.
+Build Milestone 2 of Ukalo Orallo end to end without stopping to ask me anything.
 
-Read CLAUDE.md and PLAN.md first, then complete all of Milestone 1 in order:
-Phase 0 (clean start, git, public GitHub repo `ukalo-orallo`), Phase 1 (vehicle
-controller with motorbike and scooter presets, free ride, race mode), Phase 2 (vehicle
-and rider models in Blender via MCP), Phase 3 (Upper Mustang level from the real
-Copernicus DEM, with free ride and one time-trial route), the game shell, GitHub Pages
-deployment, and the realistic-threejs skill.
+Read CLAUDE.md, PLAN.md, docs/PROGRESS.md and docs/DECISIONS.md first. Milestone 1 is
+finished and live: keep it working. Milestone 2 adds one new level, the BP Highway below
+Sindhuli Gadhi: a narrow paved mountain road with hairpins through green forest.
 
-Make small, meaningful Conventional Commits and push after every phase. Verify each
-phase with `npm run build` and a headless Playwright screenshot, and fix what looks
-wrong before moving on. Keep docs/PROGRESS.md and docs/DECISIONS.md up to date. When a
-choice is unclear, decide, log it, and keep going.
+Work through the phases in CLAUDE.md in order: A (check the tools and measure), B (terrain
+and road), C (models and forest), D (the ride and the time trial), E (menus, checks,
+deployment). Reuse the terrain, road, props, race and menu code from Upper Mustang and use
+the realistic-threejs skill. Do not copy a file to change three lines; make the shared code
+take a parameter.
 
-When everything is done, finish the README and give me the repo URL and the playable
-GitHub Pages URL.
+What I care about most: it must feel like a premium browser game. Smooth, easy to control
+with the brakes on in a hairpin, and clearly a different place from Mustang.
+
+Make small, meaningful Conventional Commits and push after every phase. Look at every
+screenshot yourself and fix what looks wrong before moving on. When a choice is unclear,
+decide, log it, and keep going.
+
+When everything is done, update the README and give me the playable URL, the measured frame
+rates, and a short list of what you could not check.

@@ -18,3 +18,8 @@
 - 2026-12-25 — Chortens and mani walls are solid and stand clear of the road. They give no points and cannot be damaged.
 - 2026-12-25 — Sound is synthesised with Web Audio (engine, wind, tyres, chimes): nothing to download or credit, and the engine follows the revs exactly.
 - 2026-12-25 — Changing the graphics quality rebuilds the level and restores the rider's place and the running race, because shadow cascades and scatter density are fixed when a level loads.
+- 2026-12-25 — A corner may only tighten slowly while braking. The grip limit alone (1/v²) made the bike snap inwards as it slowed.
+- 2026-12-25 — Adaptive resolution (60–100 %) instead of cutting the picture: on Intel graphics the time is spread over all passes, and pixels are the one thing that helps them all. The first visit picks a preset from the graphics chip.
+- 2026-12-25 — Far shadow cascades are redrawn every 2nd and 3rd frame; they move too little on screen to notice.
+- 2026-12-25 — The road's climb profile is the signature of the interface: the game is called "uphill, downhill", and the profile is real data.
+- 2026-12-25 — Milestone 2 is the BP Highway: hairpins suit the name and the handling, and it reuses the terrain and road tools.

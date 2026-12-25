@@ -43,6 +43,6 @@ Milestone 2 finished on 2026-12-25. Final frame rates at 1080p are in the README
 - [x] B. On foot (walk, run, jump, crouch, mouse camera), and on and off the motorbike and scooter
 - [x] C. People and traffic: crowds that walk, talk, flee and cower; traffic on the left; any motorbike or scooter can be taken
   - Open: Medium on the Intel chip read 60 fps at 60 % resolution while Firefox was busy on the same machine. Measure again alone.
-- [ ] D. Fighting, health, police
+- [x] D. Fighting: fists, pistol, shotgun, rifle; health; opponents that take cover; police with five levels; quiet temple grounds
 - [ ] E. Missions, money, shops, saving
 - [ ] F. Day and night, sound, menus, checks, deployment

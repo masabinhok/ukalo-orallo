@@ -39,3 +39,5 @@
 - 2026-12-25 — People have eleven stiff limbs moved by formulas, not recorded animation: free motion data with a clear licence is rare, and formulas blend walking, aiming and falling without extra downloads.
 - 2026-12-25 — Kathmandu uses two shadow layers and 70 % of the shadow distance: streets are narrow, and it saves about 50 draw calls on High.
 - 2026-12-25 — People and vehicles exist only around the player and appear or vanish only out of sight; the numbers follow the graphics setting.
+- 2026-12-25 — Within 24 m of any mapped temple or stupa weapons are put away for everybody, nobody there can be hit, and shots do not hurt the player.
+- 2026-12-25 — Hits show as dust from clothes, never blood. At level one the police arrest with bare hands; they shoot from level two.

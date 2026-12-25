@@ -1,9 +1,13 @@
 import * as THREE from 'three';
+import { loadModel } from '../core/models.js';
 
-/** Draws a vehicle from its controller state: pose, lean, suspension, steering, wheel spin. */
+const DOWN = new THREE.Vector3(0, -1, 0);
+const UPPER_ARM = 0.3, FOREARM = 0.27; // must match rider() in scripts/blender/vehicles.py
+
+/** Draws a vehicle from its controller state: pose, lean, suspension, steering, wheel spin, rider. */
 export class VehicleVisual {
   static async load(env, id, tuning) {
-    return new VehicleVisual(env, placeholder(tuning), tuning);
+    return new VehicleVisual(env, (await loadModel(id)).clone(true), tuning);
   }
 
   constructor(env, model, tuning) {
@@ -13,14 +17,26 @@ export class VehicleVisual {
     this.chassis = model;
     this.root.add(this.leaner);
     this.leaner.add(model);
-    env.patchTree(model);
-    model.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-    this.steering = model.getObjectByName('Steering');
-    this.front = model.getObjectByName('WheelFront');
-    this.rear = model.getObjectByName('WheelRear');
+    // Each level has its own environment, so the shared materials are cloned before patching.
+    const own = new Map();
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = o.receiveShadow = true;
+      if (!own.has(o.material)) own.set(o.material, env.patch(o.material.clone()));
+      o.material = own.get(o.material);
+    });
+    this.materials = [...own.values()];
+    const node = (name) => model.getObjectByName(name);
+    this.steering = node('Steering');
+    this.front = node('WheelFront');
+    this.rear = node('WheelRear');
+    this.rider = node('Rider');
+    this.headNode = node('Head');
+    this.arms = ['L', 'R'].map((s) => ({ side: s === 'L' ? 1 : -1, upper: node(`Arm${s}`), fore: node(`Forearm${s}`), grip: node(`Grip${s}`) }));
+    this.brakeLight = this.materials.find((m) => m.name === 'TailLight');
     this.head = new THREE.Vector3();
-    this.heave = 0;
-    this.dive = 0;
+    this.heave = this.dive = 0;
+    this.v = Array.from({ length: 4 }, () => new THREE.Vector3());
   }
 
   update(vehicle, alpha, dt) {
@@ -28,42 +44,44 @@ export class VehicleVisual {
     this.leaner.rotation.z = -vehicle.lean;
     const k = 1 - Math.exp(-18 * dt);
     const [f, r] = vehicle.wheels;
-    this.heave += ((f.compression + r.compression) * -0.5 * 0.6 - this.heave) * k;
+    this.heave += ((f.compression + r.compression) * -0.3 - this.heave) * k;
     this.dive += (-vehicle.accel * 0.006 + (f.compression - r.compression) * 0.25 - this.dive) * k;
     this.chassis.position.y = this.heave;
     this.chassis.rotation.x = this.dive;
     const speed = Math.abs(vehicle.speed);
-    this.steering.rotation.y = vehicle.steer * 0.5 / (1 + speed * 0.22);
+    this.steering.rotation.y = (vehicle.steer * 0.5) / (1 + speed * 0.22);
     this.front.rotation.x = f.spin;
     this.rear.rotation.x = r.spin;
+    // Riders keep their eyes level and look into the corner.
+    this.headNode.rotation.set(-this.dive, vehicle.steer * 0.3, vehicle.lean * 0.55);
+    if (this.brakeLight) this.brakeLight.emissiveIntensity = vehicle.braking ? 6 : 0.8;
     this.root.updateMatrixWorld(true);
-    this.head.set(0, 1.62, 0.12).applyMatrix4(this.leaner.matrixWorld);
+    for (const arm of this.arms) this.#pose(arm);
+    this.head.set(0, 0.03, 0.12).applyMatrix4(this.headNode.matrixWorld);
   }
+
+  /** Two-bone reach: shoulder to handlebar grip, elbow out and down. */
+  #pose({ side, upper, fore, grip }) {
+    const [target, dir, pole, elbow] = this.v;
+    this.rider.worldToLocal(target.setFromMatrixPosition(grip.matrixWorld));
+    dir.subVectors(target, upper.position);
+    const reach = Math.min(dir.length(), (UPPER_ARM + FOREARM) * 0.995);
+    dir.normalize();
+    pole.set(side * 0.75, -0.6, -0.35);
+    pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    const along = (UPPER_ARM ** 2 - FOREARM ** 2 + reach ** 2) / (2 * reach);
+    const out = Math.sqrt(Math.max(UPPER_ARM ** 2 - along ** 2, 0));
+    elbow.copy(upper.position).addScaledVector(dir, along).addScaledVector(pole, out);
+    upper.quaternion.setFromUnitVectors(DOWN, dir.subVectors(elbow, upper.position).normalize());
+    fore.position.copy(elbow);
+    fore.quaternion.setFromUnitVectors(DOWN, dir.subVectors(target, elbow).normalize());
+    upper.updateMatrixWorld(true);
+    fore.updateMatrixWorld(true);
+  }
+
+  setHelmetView(on) { this.headNode.visible = !on; }
 
   dispose() {
-    this.root.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+    for (const m of this.materials) m.dispose();
   }
-}
-
-function placeholder(t) {
-  const g = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color: 0x8c2f1e, roughness: 0.4 });
-  const rubber = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.9 });
-  const box = (w, h, d, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), paint); m.position.set(0, y, z); return m; };
-  g.add(box(0.3, 0.45, 1.1, 0.7, 0), box(0.42, 0.75, 0.32, 1.3, -0.15));
-  const wheel = (name, z, parent) => {
-    const w = new THREE.Group();
-    w.name = name;
-    w.position.set(0, t.wheelRadius, z);
-    w.add(new THREE.Mesh(new THREE.CylinderGeometry(t.wheelRadius, t.wheelRadius, 0.12, 24).rotateZ(Math.PI / 2), rubber));
-    parent.add(w);
-  };
-  const steering = new THREE.Group();
-  steering.name = 'Steering';
-  steering.position.z = t.wheelBase / 2 - 0.1;
-  steering.add(box(0.7, 0.05, 0.05, 1.05, -0.1));
-  g.add(steering);
-  wheel('WheelFront', 0.1, steering);
-  wheel('WheelRear', -t.wheelBase / 2, g);
-  return g;
 }

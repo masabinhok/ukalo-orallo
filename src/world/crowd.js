@@ -95,6 +95,7 @@ export class Crowd {
       return;
     }
     if (c.mode === 'flee' && c.timer < 0) c.mode = 'walk';
+    if (!c.to) { c.from = this.streets.nearest(b.position.x, b.position.z); c.to = c.from.links[0]?.to ?? c.from; }
     const run = c.mode === 'flee', aim = this.#pavement(c, c.to), dx = aim.x - b.position.x, dz = aim.z - b.position.z;
     if (Math.hypot(dx, dz) < 1.3) {
       const options = c.to.links.filter((l) => l.to !== c.from && l.d > 0.5).map((l) => l.to);

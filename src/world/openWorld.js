@@ -6,6 +6,8 @@ import { FootCamera } from '../people/footCamera.js';
 import { loadModel } from '../core/models.js';
 import { Crowd } from './crowd.js';
 import { Traffic } from './traffic.js';
+import { Combat } from './combat.js';
+import { loadWorld, saveWorld } from '../core/storage.js';
 
 const WALK = 1.7, RUN = 5.4, CROUCH = 1.2;
 
@@ -18,11 +20,15 @@ export class OpenWorld {
     world.traffic = await Traffic.create(world);
     game.engine.scene.add(world.traffic.fleet.group);
     world.crowd = new Crowd(world);
+    world.combat = new Combat(world);
+    world.combat.select(world.purse.weapon);
+    game.engine.scene.add(world.combat.effects.group);
     return world;
   }
 
   constructor(game, bodies) {
     this.game = game;
+    this.purse = loadWorld();
     this.bodies = bodies;
     this.player = bodies.add(new Person('jacket', { colors: dress('jacket', () => 0.35, { Shirt: [0.42, 0.4, 0.36, 0], Trim: [0.045, 0.06, 0.055, 0], Trousers: [0.045, 0.06, 0.11, 0], Shoes: [0.3, 0.29, 0.27, 0] }) }));
     this.walker = new Walker(game.physics.world, this.player);
@@ -49,8 +55,13 @@ export class OpenWorld {
   }
 
   /** What a change of the graphics settings has to keep. */
-  save() { const p = this.walker.position; return { onFoot: this.onFoot, x: p.x, y: p.y, z: p.z, yaw: this.camera.yaw }; }
-  restore({ onFoot, x, y, z, yaw }) { if (onFoot) this.#stand(x, y + 0.05, z, yaw); else this.#mount(); }
+  save() { const p = this.walker.position; return { onFoot: this.onFoot, health: this.combat.health, heat: this.combat.heat, paint: this.paint, x: p.x, y: p.y, z: p.z, yaw: this.camera.yaw }; }
+  restore({ onFoot, health, heat, paint, x, y, z, yaw }) {
+    Object.assign(this.combat, { health, heat });
+    this.paint = paint;
+    if (paint) this.game.visual.setPaint(paint);
+    if (onFoot) this.#stand(x, y + 0.05, z, yaw); else this.#mount();
+  }
 
   #stand(x, y, z, yaw) {
     this.onFoot = true;
@@ -59,6 +70,42 @@ export class OpenWorld {
     this.camera.yaw = yaw;
     this.first = true;
     this.game.visual?.setRider(false);
+  }
+
+  earn(money) { this.purse.money = Math.max(0, this.purse.money + money); this.keep(); }
+  keep() { saveWorld(this.purse); }
+
+  /** A sound somewhere in the street, heard from the camera. */
+  sound(kind, at, pitch = 1) {
+    const { position: e } = this.game.engine.camera, dx = at.x - e.x, dz = at.z - e.z, d = Math.hypot(dx, dz), { yaw } = this.camera;
+    const heading = this.onFoot ? yaw : this.game.vehicleYaw;
+    this.game.emit('cue', { kind, distance: d, pan: d < 1.5 ? 0 : (-(dx * Math.cos(heading) - dz * Math.sin(heading)) / d) * 0.8, pitch });
+  }
+
+  /** Out of health, or arrested: the screen goes dark and the player starts again close by. */
+  fall(why) {
+    const { combat, game } = this;
+    if (combat.dead) return;
+    combat.dead = 3.2; this.why = why;
+    if (!this.onFoot) { const p = game.vehicle.position; this.#stand(p.x + 0.8, p.y + 0.1, p.z, game.vehicleYaw); }
+    if (why === 'hospital') { this.player.fallen = true; this.player.back = true; } else this.player.act = 'handsup';
+    this.player.aiming = this.player.guard = false;
+    game.hud.fade(true, why === 'hospital' ? 'You are hurt' : 'Arrested');
+    this.onFall?.(why);
+  }
+  #wake() {
+    const { combat, game, purse } = this, hospital = this.why === 'hospital', { data } = game.level, p = this.walker.position;
+    const place = (hospital ? data.hospitals : data.police).filter((h) => !combat.quiet(h.x, h.z)).reduce((a, h) => (Math.hypot(h.x - p.x, h.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? h : a));
+    const n = this.streets.nearest(place.x, place.z), cost = Math.min(purse.money, Math.round(Math.min(1500, 100 + purse.money * 0.1) / 10) * 10);
+    combat.dead = 0; combat.health = 100; combat.clearWanted(); combat.lose();
+    Object.assign(this.player, { fallen: false, down: 0, act: null, hurt: 0 });
+    game.level.tick(n);
+    this.#stand(n.x, game.level.terrain.heightAt(n.x, n.z) + 0.05, n.z, this.camera.yaw);
+    game.respawn({ x: n.x + 1.5, z: n.z, yaw: game.level.nearestRoad(n).yaw });
+    this.camera.pitch = -0.08;
+    this.earn(-cost);
+    game.hud.fade(false);
+    game.hud.toast(hospital ? `Treated in hospital for Rs ${cost}` : `Released by the police for Rs ${cost}`, 4);
   }
 
   /** Height of the first solid thing below a point. */
@@ -102,7 +149,7 @@ export class OpenWorld {
     game.respawn({ x, z, yaw });
     this.#mount();
     this.taking = false;
-    this.onTheft?.(stolen);
+    this.combat.crime(stolen ? 0.6 : 0.3);
   }
 
   get streets() { return this.game.level.streets; }
@@ -113,8 +160,11 @@ export class OpenWorld {
   }
 
   action(name) {
+    if (this.combat.dead) return true;
     if (name === 'use') { if (this.canMount) this.#mount(); else if (this.bike) this.#take(this.bike); else if (!this.onFoot) this.#dismount(); return true; }
     if (!this.onFoot && name === 'reset') return false;
+    if (this.onFoot && name === 'reset') { this.combat.reload(); return true; }
+    if (this.onFoot && (name === 'weapon' || name === 'weaponBack')) { this.combat.next(name === 'weapon' ? 1 : -1); return true; }
     if (name === 'crouch' && this.onFoot) { this.crouched = !this.crouched; return true; }
     return this.onFoot && name === 'camera';
   }
@@ -138,30 +188,33 @@ export class OpenWorld {
   }
 
   tick(dt, input) {
-    const { player, walker, camera } = this;
-    if (this.onFoot) {
+    const { player, walker, camera, combat } = this;
+    if (combat.dead) { if ((combat.dead -= dt) <= 0) this.#wake(); else walker.step(dt, this.move.set(0, 0, 0)); }
+    else if (this.onFoot) {
       camera.look(input.lookX, input.lookY);
       const f = input.throttle - input.brake, l = input.steer, size = Math.min(1, Math.hypot(f, l)), s = Math.sin(camera.yaw), c = Math.cos(camera.yaw);
       player.crouch += ((this.crouched ? 1 : 0) - player.crouch) * (1 - Math.exp(-10 * dt));
-      const pace = this.crouched ? CROUCH : input.run ? RUN : WALK + 1.1, k = size ? (pace * size) / Math.hypot(f, l) : 0;
+      combat.control(dt, input);
+      const pace = this.crouched ? CROUCH : combat.zoom ? WALK : input.run ? RUN : WALK + 1.1, k = size ? (pace * size) / Math.hypot(f, l) : 0;
       this.move.set((s * f + c * l) * k, 0, (c * f - s * l) * k);
-      walker.step(dt, this.move, { jump: input.drift && !this.crouched });
+      walker.step(dt, this.move, { jump: input.drift && !this.crouched, face: combat.facing ? camera.yaw : null, turn: combat.facing ? 22 : 12 });
+      if (combat.dead) player.aiming = false;
     }
     this.bike = this.onFoot && !this.canMount ? this.traffic.bikeNear(walker.position) : null;
     this.traffic.step(dt);
     this.crowd.step(dt);
+    combat.step(dt);
     this.#collisions();
   }
 
   /** People hit by the player's bike fall over. */
   #collisions() {
     const v = this.game.vehicle, speed = Math.abs(v.speed);
-    if (this.onFoot || speed < 4) return;
+    if (this.onFoot || speed < 4 || this.combat.isQuiet) return;
     this.crowd.near(v.position.x, v.position.z, 0.95, (c) => {
       if (c.mode === 'down') return;
-      c.mode = 'down'; c.timer = 25; c.hp = 0;
-      c.person.act = null; c.person.fallen = true; c.person.back = Math.random() < 0.5;
-      this.crowd.scare(v.position.x, v.position.z, 18);
+      this.combat.hit(c, speed * 9, v.position, null);
+      this.sound('fall', v.position);
     });
   }
 
@@ -169,21 +222,25 @@ export class OpenWorld {
     const { player, walker, camera, game } = this;
     if (this.onFoot) {
       player.position.lerpVectors(walker.previous, walker.position, alpha);
-      camera.update(dt, player.position, { crouch: player.crouch, speed: Math.abs(player.speed) }, this.free, this.first);
+      camera.update(dt, player.position, { aiming: this.combat.zoom && !this.combat.dead, crouch: player.crouch, speed: Math.abs(player.speed) }, this.free, this.first);
       this.first = false;
     }
     player.animate(dt);
     this.bodies.update(game.engine.camera);
     this.traffic.fleet.update(game.engine.camera);
+    this.combat.frame(dt);
   }
 
   get hint() {
+    if (this.combat.zoom || this.combat.dead) return null;
     if (this.canMount) return ['use', `Ride your ${this.game.vehicleId}`];
     return this.bike ? ['use', `Take the ${this.bike.kind.split('_')[0]}`] : null;
   }
 
   dispose() {
-    this.game.engine.scene.remove(this.bodies.group, this.traffic.fleet.group);
+    this.game.engine.scene.remove(this.bodies.group, this.traffic.fleet.group, this.combat.effects.group);
+    this.keep();
+    this.combat.dispose();
     this.crowd.dispose();
     this.traffic.dispose();
     this.walker.dispose();

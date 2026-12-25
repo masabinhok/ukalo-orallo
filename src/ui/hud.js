@@ -14,6 +14,12 @@ export class Hud {
       <div class="hud-center" data-r="center" role="status"></div>
       <div class="hud-toast" data-r="toast" role="status"></div>
       <div class="hud-hint" data-r="hint"></div>
+      <div class="hud-cross" data-r="cross"><i></i><i></i><i></i><i></i></div>
+      <div class="hud-purse"><b data-r="money"></b><span data-r="police"></span></div>
+      <div class="hud-arms"><b data-r="rounds"></b><span data-r="arms"></span></div>
+      <div class="hud-life"><i data-r="life"></i></div>
+      <div class="hud-hurt" data-r="hurt"></div>
+      <div class="hud-fade" data-r="fade" role="status"></div>
       <canvas class="hud-map" width="${MAP}" height="${MAP}" data-r="map"></canvas>
       <div class="hud-speed"><div><b data-r="speed">0</b><span>km/h</span></div><div class="hud-revs"><i data-r="revs"></i></div><em data-r="gear"></em></div>`;
     parent.append(this.el);
@@ -48,7 +54,30 @@ export class Hud {
   }
 
   /** Shows the parts of the display that belong to the open world. */
-  setOpen(open) { this.el.classList.toggle('open', !!open); if (!open) this.#text('hint', ''); }
+  setOpen(open) { this.el.classList.toggle('open', !!open); if (!open) { this.#text('hint', ''); this.fade(false); } }
+
+  /** Red at the side a blow came from; `angle` is measured from straight ahead, to the left. */
+  flash(angle = 0) {
+    const { hurt } = this.r;
+    hurt.style.setProperty('--x', `${50 - 50 * Math.sin(angle)}%`);
+    hurt.style.setProperty('--y', `${50 - 50 * Math.cos(angle)}%`);
+    hurt.classList.remove('on'); void hurt.offsetWidth; hurt.classList.add('on');
+  }
+  fade(on, text = '') { this.r.fade.textContent = on ? text : ''; this.r.fade.classList.toggle('on', on); }
+
+  #fight({ combat, purse, onFoot, player }) {
+    const { r } = this, w = purse.weapons[combat.weapon], armed = onFoot && !!player.weapon;
+    this.#text('money', `Rs ${purse.money.toLocaleString('en-IN')}`);
+    this.#text('police', combat.wanted ? `Police ${'●'.repeat(combat.wanted)}${'○'.repeat(5 - combat.wanted)}` : '');
+    r.police.classList.toggle('lost', combat.unseen > 3);
+    this.#text('arms', combat.reloading ? 'Reloading' : combat.spec.name);
+    this.#text('rounds', armed ? `${w.mag} / ${w.rounds}` : '');
+    r.life.style.transform = `scaleX(${Math.max(0, combat.health / 100).toFixed(3)})`;
+    r.life.classList.toggle('low', combat.health < 30);
+    r.cross.classList.toggle('on', armed && !combat.dead);
+    r.cross.classList.toggle('hit', combat.lastHit > 0);
+    r.cross.style.setProperty('--gap', `${(combat.zoom ? 5 : 10) + Math.min(8, Math.abs(player.speed) * 1.5) + player.recoil * 7}px`);
+  }
 
   toast(text, seconds = 2.2) {
     this.#text('toast', text);
@@ -60,7 +89,7 @@ export class Hud {
   update({ vehicle, race, open, yaw, position }) {
     const { r } = this, p = position ?? vehicle.position;
     this.el.classList.toggle('walking', !!open?.onFoot);
-    if (open) { const h = open.hint; this.#text('hint', h ? `${this.keyOf(h[0])}  ${h[1]}` : ''); }
+    if (open) { const h = open.hint; this.#text('hint', h ? `${this.keyOf(h[0])}  ${h[1]}` : ''); this.#fight(open); }
     this.#text('speed', String(Math.round(vehicle.kmh)));
     r.revs.style.transform = `scaleX(${vehicle.rev.toFixed(3)})`;
     this.#text('gear', vehicle.t.gears.length === 1 ? 'Automatic' : vehicle.speed < -0.2 ? 'Reverse' : `Gear ${vehicle.gear + 1}`);

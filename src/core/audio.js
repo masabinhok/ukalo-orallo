@@ -199,6 +199,44 @@ export class GameAudio {
     o.stop(t + seconds);
   }
 
+  /** One short sound in the street: shots, blows, voices, horns. */
+  cue({ kind, distance, pan, pitch }) {
+    if (!this.ctx) return;
+    const { ctx } = this, now = ctx.currentTime, near = 1 / (1 + distance / 11), out = ctx.createStereoPanner(), dull = ctx.createBiquadFilter();
+    if (near < 0.05 || (this.voices ?? 0) > 22) return;
+    this.voices = (this.voices ?? 0) + 1;
+    setTimeout(() => { this.voices--; out.disconnect(); }, 2600);
+    out.pan.value = pan; dull.type = 'lowpass'; dull.frequency.value = 900 + 15000 * near ** 1.5;
+    dull.connect(out).connect(this.world);
+    const burst = (level, f0, f1, length, type = 'lowpass', q = 0.7, at = 0) => {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = now + at;
+      s.buffer = this.noiseBuffer; f.type = type; f.Q.value = q;
+      f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + length);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level * near, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0004, t + length);
+      s.connect(f).connect(g).connect(dull); s.start(t, Math.random() * 2); s.stop(t + length);
+    };
+    const note = (level, f0, f1, length, type = 'sine', at = 0) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = now + at;
+      o.type = type; o.frequency.setValueAtTime(f0 * pitch, t); o.frequency.exponentialRampToValueAtTime(f1 * pitch, t + length);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level * near, t + Math.min(0.02, length / 4)); g.gain.setValueAtTime(level * near, t + length * 0.6); g.gain.exponentialRampToValueAtTime(0.0004, t + length);
+      o.connect(g).connect(dull); o.start(t); o.stop(t + length);
+    };
+    const shot = (k, low, length) => { burst(0.75 * k, 7000, 500, length * 0.35); burst(0.4 * k, 1500, 160, length); note(0.7 * k, low, 42, 0.13); burst(0.09 * k, 900, 200, 0.7, 'lowpass', 0.5, 0.16); };
+    if (kind === 'pistol') shot(0.75, 170, 0.24);
+    else if (kind === 'shotgun') shot(1, 120, 0.42);
+    else if (kind === 'rifle') shot(0.85, 150, 0.28);
+    else if (kind === 'punch') { burst(0.5, 900, 160, 0.09); note(0.45, 130, 60, 0.1); }
+    else if (kind === 'swing') burst(0.13, 700, 1500, 0.12, 'bandpass', 1.2);
+    else if (kind === 'fall') { note(0.5, 90, 40, 0.16); burst(0.22, 500, 120, 0.2); }
+    else if (kind === 'step') burst(0.09, 700 + Math.random() * 500, 220, 0.07);
+    else if (kind === 'empty') burst(0.2, 3500, 2500, 0.03, 'bandpass', 3);
+    else if (kind === 'reload') for (const [at, f] of [[0.1, 2200], [0.55, 1600], [0.95, 2800]]) burst(0.22, f, f * 0.7, 0.05, 'bandpass', 3, at);
+    else if (kind === 'pick') { note(0.09, 880, 880, 0.12); note(0.09, 1320, 1320, 0.2, 'sine', 0.08); }
+    else if (kind === 'horn') { note(0.07, 410, 405, 0.28, 'triangle'); note(0.06, 515, 510, 0.28, 'triangle'); }
+    else if (kind === 'scream') { note(0.05, 520, 760, 0.18, 'triangle'); note(0.05, 760, 430, 0.4, 'triangle', 0.18); }
+    else if (kind === 'siren') for (let i = 0; i < 2; i++) { note(0.05, 640, 1150, 0.55, 'sine', i * 1.1); note(0.05, 1150, 640, 0.55, 'sine', 0.55 + i * 1.1); }
+  }
+
   #thud(level) {
     const now = this.ctx.currentTime;
     if (now - (this.lastThud ?? -1) < 0.25) return;

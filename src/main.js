@@ -116,6 +116,7 @@ try {
   });
   game.on('race', (event) => { if (event === 'go') audio.go(); else if (event === 'checkpoint') audio.checkpoint(); else audio.finish(); });
   game.on('finish', (race) => { setTimeout(() => { if (game.state === 'finished') shell.show('results', race); }, 1100); });
+  game.on('cue', (c) => audio.cue(c));
   game.on('mute', () => game.hud.toast(audio.toggleMute() ? 'Sound off' : 'Sound on'));
   game.on('menu', (a) => {
     if (a === 'press') shell.press();

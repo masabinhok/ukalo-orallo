@@ -19,4 +19,8 @@ export const loadSettings = () => {
   if (!saved.keys) delete saved.quality;
   return { ...DEFAULTS, ...saved, keys: { ...defaultKeys(), ...saved.keys } };
 };
+/** Everything the open world keeps between visits. */
+const NEW_WORLD = () => ({ money: 500, weapon: 'pistol', weapons: { fists: {}, pistol: { mag: 12, rounds: 36 } } });
+export const loadWorld = () => ({ ...NEW_WORLD(), ...read('ukalo.world', {}) });
+export const saveWorld = (w) => write('ukalo.world', w);
 export const saveSettings = (s) => write('ukalo.settings', s);

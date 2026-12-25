@@ -119,7 +119,8 @@ export class Crashes {
     const { world } = this, k = me.bump;
     if (k < 2.4 || world.combat.isQuiet) return;
     const p = me.position, soft = me.t.cabin ? 0.45 : 1;
-    if (!this.loose.some((v) => v.loose.age < 0.05)) this.#noise({ x: p.x + me.bumpX * 0.5, y: p.y + 0.6, z: p.z + me.bumpZ * 0.5 }, k, { x: -me.bumpX, z: -me.bumpZ });
+    const cow = world.animals.bumped({ x: p.x + me.bumpX, z: p.z + me.bumpZ });
+    if (cow) world.sound('fall', p); else if (!this.loose.some((v) => v.loose.age < 0.05)) this.#noise({ x: p.x + me.bumpX * 0.5, y: p.y + 0.6, z: p.z + me.bumpZ * 0.5 }, k, { x: -me.bumpX, z: -me.bumpZ });
     const was = this.damage;
     if (me.t.cabin && k > 4) { const c = Math.cos(world.game.vehicleYaw), n = Math.sin(world.game.vehicleYaw), x = me.bumpX * c - me.bumpZ * n, z = me.bumpX * n + me.bumpZ * c, w = me.t.halfWidth, l = me.t.length / 2, f = Math.min(w / Math.max(Math.abs(x), 0.01), l / Math.max(Math.abs(z), 0.01)); this.dent = [x * f, 0.65, z * f, Math.min(0.3, (this.dent?.[3] ?? 0) + k * 0.016)]; world.game.visual.setDent(this.dent); }
     this.damage = Math.min(100, this.damage + Math.max(0, k - 2.4) * 2.6 * soft);

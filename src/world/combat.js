@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { lady } from './crowd.js';
+import { PAST_ANIMALS } from './animals.js';
 import { RAPIER } from '../core/physics.js';
 import { Effects } from './effects.js';
 
@@ -150,7 +152,7 @@ export class Combat {
   // --- Rays ---------------------------------------------------------------
 
   #wall(from, dir, reach) {
-    const hit = this.world.game.physics.world.castRayAndGetNormal(new RAPIER.Ray(from, dir), reach, true, undefined, undefined, this.world.walker.collider);
+    const hit = this.world.game.physics.world.castRayAndGetNormal(new RAPIER.Ray(from, dir), reach, true, undefined, PAST_ANIMALS, this.world.walker.collider);
     return hit && { t: hit.timeOfImpact, normal: hit.normal };
   }
   /** The first wall or person on a line. */
@@ -170,7 +172,7 @@ export class Combat {
   /** Nothing solid between two people. */
   clear(a, b, low = 1.35, high = 1.35) {
     const from = { x: a.x, y: a.y + low, z: a.z }, d = { x: b.x - a.x, y: b.y + high - a.y - low, z: b.z - a.z };
-    return !this.world.game.physics.world.castRay(new RAPIER.Ray(from, d), 0.97, true, undefined, undefined, this.world.walker.collider, this.world.onFoot ? undefined : this.world.game.vehicle.body);
+    return !this.world.game.physics.world.castRay(new RAPIER.Ray(from, d), 0.97, true, undefined, PAST_ANIMALS, this.world.walker.collider, this.world.onFoot ? undefined : this.world.game.vehicle.body);
   }
 
   // --- Other people -------------------------------------------------------
@@ -199,7 +201,7 @@ export class Combat {
     else if (!kind) {
       this.crime(c.hp <= 0 ? 1 : 0.35);
       // Some hit back when it is only fists.
-      if (c.mode !== 'down') { if (fist && b.kind !== 'woman' && b.kind !== 'topi' && Math.random() < 0.45) this.anger(c); else { c.mode = 'flee'; c.timer = 14; c.fear = { x: from.x, z: from.z }; } }
+      if (c.mode !== 'down') { if (fist && !lady(b.kind) && b.kind !== 'topi' && Math.random() < 0.45) this.anger(c); else { c.mode = 'flee'; c.timer = 14; c.fear = { x: from.x, z: from.z }; } }
       if (!fist || c.mode === 'down') this.world.crowd.scare(from.x, from.z, 22);
     }
   }

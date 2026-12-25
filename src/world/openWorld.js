@@ -5,6 +5,7 @@ import { Walker } from '../people/walker.js';
 import { FootCamera } from '../people/footCamera.js';
 import { loadModel } from '../core/models.js';
 import { Crowd } from './crowd.js';
+import { Animals } from './animals.js';
 import { Traffic, beside } from './traffic.js';
 import { Patrol } from './patrol.js';
 import { VEHICLES } from '../vehicle/tuning.js';
@@ -22,10 +23,12 @@ export class OpenWorld {
   static async create(game) {
     // Both bikes are loaded now, so that taking one in the street does not wait for a download.
     const [bodies] = await Promise.all([Bodies.load(game.level.env), loadModel('motorbike'), loadModel('scooter')]);
+    bodies.near = 7 + 14 * game.engine.quality.scatter;
     const world = new OpenWorld(game, bodies);
     world.traffic = await Traffic.create(world);
     game.engine.scene.add(world.traffic.fleet.group);
     world.crowd = new Crowd(world);
+    world.animals = new Animals(world);
     world.combat = new Combat(world);
     world.combat.select(world.purse.weapon);
     world.story = new Story(world);
@@ -134,7 +137,7 @@ export class OpenWorld {
     this.#stand(n.x, game.level.terrain.heightAt(n.x, n.z) + 0.05, n.z, this.camera.yaw);
     game.respawn({ x: n.x + 1.5, z: n.z, yaw: game.level.nearestRoad(n).yaw });
     this.camera.pitch = -0.08;
-    this.crowd.refresh(); this.traffic.refresh();
+    this.crowd.refresh(); this.traffic.refresh(); this.animals.refresh();
     this.earn(-cost);
     game.hud.fade(false);
     game.hud.toast(hospital ? `Treated in hospital for Rs ${cost}` : `Released by the police for Rs ${cost}`, 4);
@@ -149,9 +152,9 @@ export class OpenWorld {
   }
 
   /** How much of the way between two points is clear, for the camera. */
-  free = (from, to) => {
+  free = (from, to, groups) => {
     const dir = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
-    const hit = this.game.physics.world.castRay(new RAPIER.Ray(from, dir), 1, true, undefined, undefined, this.walker.collider);
+    const hit = this.game.physics.world.castRay(new RAPIER.Ray(from, dir), 1, true, undefined, groups, this.walker.collider);
     return hit ? hit.timeOfImpact : 1;
   };
 
@@ -319,6 +322,7 @@ export class OpenWorld {
     this.patrol.step(dt);
     this.crashes.step(dt);
     this.crowd.step(dt);
+    this.animals.step(dt);
     combat.step(dt);
     this.story.step(dt);
     this.#collisions();
@@ -350,6 +354,7 @@ export class OpenWorld {
     this.honkTimer = 0.35;
     const p = this.game.vehicle.position, yaw = this.game.vehicleYaw, reach = 12 + Math.abs(this.speed) * 1.3;
     this.crowd.makeWay(p, yaw, reach);
+    this.animals.makeWay(p, yaw, reach);
     this.traffic.makeWay(p, yaw, reach + 8);
   }
 
@@ -398,6 +403,7 @@ export class OpenWorld {
     this.story.dispose();
     this.combat.dispose();
     this.crowd.dispose();
+    this.animals.dispose();
     this.traffic.dispose();
     this.walker.dispose();
     this.bodies.dispose();

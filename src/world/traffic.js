@@ -101,6 +101,31 @@ export class Traffic {
     return { x: node.x + Math.cos(h) * o, z: node.z - Math.sin(h) * o };
   }
 
+  /** Round an animal: a point beside it, on the side with more room. Oncoming vehicles go first. */
+  #round(v, aim) {
+    const { list } = this.world.animals, way = Math.atan2(v.to.x - v.from.x, v.to.z - v.from.z), w = v.size.width / 2;
+    let near = 16 + v.size.length, out = null;
+    for (const a of list) {
+      if (Math.abs(a.position.x - v.position.x) + Math.abs(a.position.z - v.position.z) > 36) continue;
+      // Measured on the street as it runs where the animal stands.
+      const n = a.spot && (a.spot.street === v.to.street || a.spot.street === v.from.street) ? a.spot : v.to, next = n === v.to ? null : n.links.map((l) => l.to).find((q) => q.street === n.street);
+      let h = next ? Math.atan2(next.x - n.x, next.z - n.z) : way;
+      if (Math.cos(h - way) < 0) h += Math.PI;
+      const fx = Math.sin(h), fz = Math.cos(h), dx = a.position.x - v.position.x, dz = a.position.z - v.position.z, ahead = dx * fx + dz * fz;
+      if (ahead < -v.size.length / 2 - 1 || ahead > near) continue;
+      const across = (q) => (q.x - n.x) * fz - (q.z - n.z) * fx, at = across(a.position), lane = across({ x: aim.x, z: aim.z }), mine = across(v.position), r = this.world.animals.half(a, h) + w + 0.35, room = Math.max(0.3, n.street.half - w + 0.25);
+      if (Math.abs(at) > room + r + 0.6 || (Math.abs(lane - at) > r && Math.abs(mine - at) > r)) continue;
+      const sides = [at + r, at - r].filter((s) => Math.abs(s) <= room).sort((a, b) => Math.abs(a - lane) - Math.abs(b - lane)), side = Math.abs(lane - at) > r ? lane : sides[0];
+      near = ahead;
+      if (side === undefined) { out = { stop: ahead - v.size.length / 2 - 1.2, animal: a }; continue; }
+      // On the other half of the road: wait for whoever comes.
+      const wait = side < 0 && Math.abs(mine - side) > 0.8 && this.moving.some((o) => { const ox = o.position.x - v.position.x, oz = o.position.z - v.position.z, l = ox * fx + oz * fz; return o !== v && l > 0 && l < 24 && o.speed > 0.6 && Math.cos(o.yaw - h) < -0.4 && Math.abs(across(o.position) - side) < 2.2; });
+      const on = Math.max(ahead - v.size.length / 2 - 1.5, 3) + (Math.abs(mine - side) < 0.4 ? 5 : 0);
+      out = { x: v.position.x + fx * on + fz * (side - mine), z: v.position.z + fz * on - fx * (side - mine), stop: wait || Math.abs(mine - at) < r - 0.25 ? ahead - v.size.length / 2 - (wait ? 3 : 0.4) : null, wait, animal: a };
+    }
+    return out;
+  }
+
   /** Somebody honks behind them: they keep further left and slow down, and some honk back. */
   makeWay(p, yaw, reach) {
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
@@ -144,13 +169,18 @@ export class Traffic {
       if (v.racer || v.cop) continue; // they follow a course, see routes.js
       const aim = this.#lane(v, v.to), dx = aim.x - v.position.x, dz = aim.z - v.position.z, left = Math.hypot(dx, dz);
       if (left < 2.2 + v.speed * 0.25 || Math.abs(wrap(Math.atan2(dx, dz) - v.yaw)) > 1.9 && left < 8) { const n = this.#next(v, v.from, v.to); v.from = v.to; v.to = n; }
-      const bend = wrap(Math.atan2(dx, dz) - v.yaw), fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+      const round = this.#round(v, aim), bend = wrap((round?.x !== undefined && !round.wait ? Math.atan2(round.x - v.position.x, round.z - v.position.z) : Math.atan2(dx, dz)) - v.yaw), fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
       let want = Math.min(v.top, Math.max(1.4, v.top * (1.15 - Math.abs(bend) * 0.75)), 2.4 + v.to.street.half * 2);
       // Scared drivers speed away from shots.
       if (danger && Math.hypot(danger.x - v.position.x, danger.z - v.position.z) < 45) want = Math.max(want, v.top * 1.4 * Math.max(0.4, 1 - Math.abs(bend)));
       if (v.yield > 0) { v.yield -= dt; if (Math.cos(this.world.game.vehicleYaw - v.yaw) > 0.3) want *= 0.6; }
       if (v.answer > 0 && (v.answer -= dt) <= 0) this.world.sound?.('horn', v.position, v.size.two ? 1.25 : 0.9);
       let blocked = false;
+      if (round) {
+        want = Math.min(want, 4.5);
+        if (round.stop !== null) want = Math.min(want, Math.max(round.x === undefined || round.wait || round.stop < 0.3 ? 0 : 1.2, round.stop * 1.1));
+        if (want < 0.5 && (v.moan = (v.moan ?? 1.5) - dt) < 0) { v.moan = 2 + Math.random() * 2; this.world.sound?.('horn', v.position, v.size.two ? 1.25 : 0.9); this.world.animals.makeWay(v.position, v.yaw, 10); }
+      }
       const mind = (x, z, r, own = 0, who = '') => {
         const ax = x - v.position.x, az = z - v.position.z, ahead = ax * fx + az * fz - v.size.length / 2 - own, side = Math.abs(ax * fz - az * fx);
         if (ahead > -0.6 && ahead < 5 + v.speed * 1.1 && side < v.size.width / 2 + r) { want = Math.min(want, Math.max(0, (ahead - 1.1) * 1.3)); blocked = true; v.by = who; }

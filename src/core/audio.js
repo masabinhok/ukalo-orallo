@@ -280,7 +280,8 @@ export class GameAudio {
     else if (kind === 'pick') { note(0.09, 880, 880, 0.12); note(0.09, 1320, 1320, 0.2, 'sine', 0.08); }
     else if (kind === 'horn') { note(0.07, 410, 405, 0.28, 'triangle'); note(0.06, 515, 510, 0.28, 'triangle'); }
     else if (kind === 'scream') { note(0.05, 520, 760, 0.18, 'triangle'); note(0.05, 760, 430, 0.4, 'triangle', 0.18); }
-    else if (kind === 'dog') for (let i = 0; i < 2; i++) { note(0.5, 430, 260, 0.13, 'triangle', i * 0.32); burst(0.25, 900, 500, 0.12, 'bandpass', 1.5, i * 0.32); }
+    else if (kind === 'moo') { note(0.09, 118, 152, 0.35, 'sawtooth'); note(0.09, 150, 96, 0.85, 'sawtooth', 0.32); note(0.05, 236, 190, 0.9, 'triangle', 0.25); }
+    else if (kind === 'dog' || kind === 'bark') for (let i = 0; i < 2; i++) { note(0.5, 430, 260, 0.13, 'triangle', i * 0.32); burst(0.25, 900, 500, 0.12, 'bandpass', 1.5, i * 0.32); }
     else if (kind === 'siren') for (let i = 0; i < 2; i++) { note(0.05, 640, 1150, 0.55, 'sine', i * 1.1); note(0.05, 1150, 640, 0.55, 'sine', 0.55 + i * 1.1); }
   }
 

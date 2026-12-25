@@ -47,6 +47,7 @@ export function follow(world, v, dt) {
     if (Math.abs(mine - at) < half + w + 0.1 && ahead < 2.5) want = Math.min(want, Math.max(1.2, speed * 0.9));
   };
   for (const o of traffic.fleet.items) if (o !== v && flat(o.position, p) < 40) mind(o.position, o.size.width / 2, o.size.length / 2, Math.cos(o.yaw - course) > 0 ? o.speed : 0);
+  for (const a of world.animals.list) if (flat(a.position, p) < 40) mind(a.position, world.animals.half(a, course), 0.8, 0);
   const me = world.game.vehicle;
   // Somebody faster comes up from behind: they leave a gap.
   if (v.racer && !world.onFoot) {

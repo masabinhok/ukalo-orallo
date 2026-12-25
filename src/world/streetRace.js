@@ -15,7 +15,7 @@ export class StreetRace {
     this.length = end;
     const { game, traffic } = world, car = spec.kind === 'car', grid = (k) => { const at = closest(line, line[0], 0, 0, 1) + 3 - (k >> 1), p = line[Math.max(0, at)], q = line[Math.max(0, at) + 1], h = Math.atan2(q.x - p.x, q.z - p.z), o = (k % 2 ? 1 : -1) * Math.min(car ? 1.6 : 1.1, p.half * 0.45); return { x: p.x + Math.cos(h) * o, z: p.z - Math.sin(h) * o, yaw: h }; };
     // The street belongs to the race.
-    traffic.calm = 0.3;
+    traffic.calm = 0.3; world.animals.refresh();
     for (const v of [...traffic.moving]) if (!v.runner && (line.some((p) => flat(p, v.position) < 12) || flat(v.position, line[0]) < 60)) traffic.remove(v);
     for (const v of [...traffic.parked.values()]) if (line.slice(0, 12).some((p) => flat(p, v.position) < 6)) traffic.remove(v);
     this.riders = [0, 1, 2].map((k) => {

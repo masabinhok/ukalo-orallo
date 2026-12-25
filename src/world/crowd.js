@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Person, dress } from '../people/bodies.js';
 
+export const lady = (kind) => kind === 'woman' || kind === 'sari';
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const KINDS = ['man', 'man', 'man', 'woman', 'woman', 'topi', 'jacket'];
+const KINDS = ['man', 'man', 'man', 'woman', 'woman', 'sari', 'sari', 'topi', 'jacket', 'puffer', 'puffer'];
 
 /** The people in the street. They follow the pavements, stop to talk or phone, and run from danger. */
 export class Crowd {
@@ -20,7 +21,7 @@ export class Crowd {
 
   /** Places somebody by hand; `role` is what they are to the player: null, 'enemy', 'police' or 'contact'. */
   add(kind, x, z, { role = null, colors, hp = 60, weapon = null, yaw = Math.random() * 6 } = {}) {
-    const person = this.world.bodies.add(new Person(kind, { colors: colors ?? dress(kind), scale: kind === 'woman' ? 0.9 + Math.random() * 0.06 : 0.95 + Math.random() * 0.09 }));
+    const person = this.world.bodies.add(new Person(kind, { colors: colors ?? dress(kind), scale: lady(kind) ? 0.9 + Math.random() * 0.06 : 0.95 + Math.random() * 0.09 }));
     person.position.set(x, this.terrain.heightAt(x, z), z);
     person.yaw = yaw;
     person.weapon = weapon;
@@ -57,6 +58,7 @@ export class Crowd {
 
   /** Shots and explosions of temper: everyone within `r` metres runs. */
   scare(x, z, r) {
+    this.world.animals.scare(x, z, r);
     this.near(x, z, r, (c) => {
       if (c.role || c.mode === 'down' || c.mode === 'dazed') return;
       c.person.act = null;
@@ -64,7 +66,7 @@ export class Crowd {
       c.timer = 9 + Math.random() * 9;
       c.fear = { x, z };
       if (c.mode === 'cower') c.person.act = 'cower';
-      else if (Math.random() < 0.25) this.world.sound?.('scream', c.person.position, c.person.kind === 'woman' ? 1.5 : 0.95);
+      else if (Math.random() < 0.25) this.world.sound?.('scream', c.person.position, lady(c.person.kind) ? 1.5 : 0.95);
     });
   }
 
@@ -135,6 +137,12 @@ export class Crowd {
     let x = b.position.x + Math.sin(b.yaw) * b.speed * dt, z = b.position.z + Math.cos(b.yaw) * b.speed * dt;
     const ax = x - p.x, az = z - p.z, d = Math.hypot(ax, az);
     if (d < 0.6 && d > 0.01 && this.world.onFoot) { x = p.x + (ax / d) * 0.6; z = p.z + (az / d) * 0.6; }
+    for (const a of this.world.animals.list) {
+      const ox = x - a.position.x, oz = z - a.position.z, l = Math.hypot(ox, oz);
+      if (l > 2 || l < 0.01) continue;
+      const r = this.world.animals.half(a, Math.atan2(ox, oz) + Math.PI / 2) + 0.3; // as wide as the animal is from here
+      if (l < r) { x = a.position.x + (ox / l) * r; z = a.position.z + (oz / l) * r; }
+    }
     b.position.set(x, this.terrain.heightAt(x, z), z);
   }
 

@@ -5,6 +5,13 @@
 - [x] Phase 2: motorbike, scooter and rider models
 - [x] Phase 3: Upper Mustang level, free ride and time trial
 - [x] Game shell: menus, settings, results, sound
-- [ ] GitHub Pages deployment
-- [ ] `realistic-threejs` skill
-- [ ] Final play-through and README
+- [x] GitHub Pages deployment
+- [x] `realistic-threejs` skill
+- [x] Final play-through and README
+
+Milestone 1 finished on 2026-12-25. Playable at https://masabinhok.github.io/ukalo-orallo/
+
+## Not tested
+
+- Frame rate on a real graphics card: all checks ran in headless Chromium with software rendering.
+- Gamepad input with a physical controller, and how the sound is balanced by ear.

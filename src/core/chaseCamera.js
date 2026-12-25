@@ -1,0 +1,64 @@
+import * as THREE from 'three';
+
+const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Third-person chase camera with speed-based field of view, plus a helmet camera. */
+export class ChaseCamera {
+  constructor(camera) {
+    this.camera = camera;
+    this.mode = 'chase';
+    this.yaw = 0;
+    this.pos = new THREE.Vector3();
+    this.look = new THREE.Vector3();
+    this.shake = 0;
+    this.tmp = new THREE.Vector3();
+    this.fwd = new THREE.Vector3();
+  }
+
+  snap(position, yaw) {
+    this.yaw = yaw;
+    this.height = position.y;
+    this.first = true;
+  }
+
+  toggle() { this.mode = this.mode === 'chase' ? 'helmet' : 'chase'; this.first = true; }
+
+  /** `heightAt(x, z)` keeps the camera above ground; `blocked(from, to)` returns a free fraction 0..1. */
+  update(dt, { position, quaternion, speed, lean, head, impact }, heightAt, blocked) {
+    const { camera } = this;
+    this.shake = Math.max(this.shake * Math.exp(-6 * dt), Math.min(impact * 0.05, 0.4));
+    const fwd = this.fwd.set(0, 0, 1).applyQuaternion(quaternion);
+    const yaw = Math.atan2(fwd.x, fwd.z);
+    const s = Math.min(Math.abs(speed) / 28, 1);
+
+    if (this.mode === 'helmet') {
+      camera.position.copy(head);
+      this.look.copy(head).addScaledVector(fwd, 10);
+      camera.up.set(Math.sin(-lean * 0.45) * Math.cos(yaw), 1, Math.sin(lean * 0.45) * Math.sin(yaw));
+      camera.lookAt(this.look);
+      camera.fov += (74 + s * 14 - camera.fov) * (this.first ? 1 : damp(4, dt));
+    } else {
+      this.yaw += wrap(yaw - this.yaw) * (this.first ? 1 : damp(3.2 + s * 3, dt));
+      // Follow height a little late, so bumps move the bike and not the whole picture.
+      this.height = this.first ? position.y : this.height + (position.y - this.height) * damp(9, dt);
+      const dist = 4.1 + s * 1.5, up = 1.75 + s * 0.15;
+      const eye = this.tmp.set(position.x - Math.sin(this.yaw) * dist, this.height + up - fwd.y * dist * 0.75, position.z - Math.cos(this.yaw) * dist);
+      this.look.set(position.x + fwd.x * 1.6, this.height + 1.12 + fwd.y * 1.6, position.z + fwd.z * 1.6);
+      const free = blocked(this.look, eye);
+      if (free < 1) eye.lerpVectors(this.look, eye, Math.max(free - 0.06, 0.2));
+      eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + 0.55);
+      camera.position.copy(eye);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(this.look);
+      camera.rotateZ(lean * 0.1);
+      camera.fov += (58 + s * 17 - camera.fov) * (this.first ? 1 : damp(3, dt));
+    }
+    if (this.shake > 0.002) {
+      camera.position.x += (Math.random() - 0.5) * this.shake * 0.4;
+      camera.position.y += (Math.random() - 0.5) * this.shake * 0.4;
+    }
+    camera.updateProjectionMatrix();
+    this.first = false;
+  }
+}

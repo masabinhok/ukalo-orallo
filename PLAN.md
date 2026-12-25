@@ -181,3 +181,32 @@ tempos, cows and dogs as obstacles), day/night, sound and music, settings menu.
 4. **Name: Ukalo Orallo** (उकालो ओरालो, "uphill, downhill"). Package/folder name
    `ukalo-orallo`; Phase 0 renames package.json, the page title and the GitHub repo.
    The local folder keeps its old name during the build and can be renamed afterwards.
+
+## 8. Milestone 3: Kathmandu open world (2026-12-25)
+
+One seamless city level, `kathmandu`, with its own mode. Mustang and the highway stay as rides.
+
+**World.** 4 x 4 km around Thamel, Ratna Park, the Bagmati and north Patan. Streets and building
+outlines come from OpenStreetMap, ground from the Copernicus DEM. Buildings are generated from
+their outlines in 128 m blocks (brick, plaster and concrete fronts, shutters, roof tanks), near
+blocks in detail and far ones plain. The rest of the valley and the Himalaya are the backdrop.
+A larger part of the valley can follow by loading squares, once this one runs well.
+
+**Player.** On foot: walk, run, jump, crouch, aim. On vehicles: the existing controller, with the
+handling the owner approved. Any motorbike or scooter in the street can be taken.
+
+**People.** Up to 60 around the player on High, 25 on Low, drawn from a few shared animated bodies
+with different clothes. They walk the pavements, gather at shops, run from gunfire, call the
+police. They appear and vanish out of sight.
+
+**Fighting.** Fists, pistol, shotgun, rifle. Hits are rays with recoil and spread; hurt people
+stumble, fall and stay down. No gore. Enemies take cover, flank and miss often enough to be fair.
+Hurting bystanders raises a wanted level of one to five; hiding lowers it. At zero health the
+player wakes at a hospital and loses some money.
+
+**Money and missions.** Rupees from missions, deliveries and races; spent on weapons, clothes,
+repairs and a room that saves the game. About ten story missions about an invented gang, plus
+endless side jobs. Everything is kept in `localStorage`.
+
+**Performance.** The budgets in section 3e hold. Crowds use instancing with baked animation, and
+people far away think less often.

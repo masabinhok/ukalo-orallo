@@ -30,3 +30,6 @@
 - 2026-12-25 — Heights are read as signed steps between cells, because 16-bit absolute heights ended at 819 m and the highway square spans 1,107 m. The Mustang files did not change.
 - 2026-12-25 — Browser checks can draw on the real graphics chip with `CHROME=<full Chromium>`: seconds instead of minutes for the forest. The checks without it still run in software.
 - 2026-12-25 — Medium on Intel stays between 60 and 70 % resolution on the highway. The remaining cost is the forest itself, and a thinner forest would lose what makes the place.
+- 2026-12-25 — The game becomes an open world in Kathmandu, at the owner's request. The two riding levels stay in the menu.
+- 2026-12-25 — The first city square is 4 x 4 km, not the whole valley: OpenStreetMap has 65,000 buildings in the centre alone, and a dense square is worth more than a wide empty one.
+- 2026-12-25 — Violence without gore, invented gangs only, and temple grounds are free of fighting, in keeping with the respect rule.

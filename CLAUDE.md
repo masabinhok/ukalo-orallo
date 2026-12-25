@@ -17,25 +17,18 @@ deployed game. So:
   `docs/PROGRESS.md` and update it after every phase, so a resumed or compacted session
   knows where it is.
 
-## Scope of this run (Milestone 2)
-Milestone 1 (Upper Mustang, both vehicles, menus, deployment) is finished and live. This run
-adds **one level: the BP Highway below Sindhuli Gadhi**. Nothing else from PLAN.md phases 4–6
-(no Kathmandu, no other levels, no traffic, no day and night).
+## Scope of this run (Milestone 3: Kathmandu open world)
+Milestones 1 and 2 (Upper Mustang, BP Highway) are finished and live; they stay as riding levels
+and must keep working. The owner asked for an open world in the Kathmandu valley, in the style of
+the big open-world crime games: on foot and on vehicles, guns, fights, crowds, missions, money.
+The design is section 8 of `PLAN.md`. Order, each phase playable and pushed:
 
-- **A. Check and measure.** Build, run all checks below, and record the frame rate of Upper
-  Mustang as the baseline. Check whether the `blender` MCP tools are available.
-- **B. Terrain and road.** Find Sindhuli Gadhi and the BP Highway (Banepa–Bardibas) in
-  OpenStreetMap, and pick about 4 × 4 km with the best run of hairpins. Take coordinates from
-  the map data, not from memory. Make `scripts/build-mustang.mjs` work for any level. The road
-  is paved and narrow: asphalt with worn edges, a painted edge line, drains, retaining walls
-  and guard stones on the outside of bends. Height noise must not make the asphalt bumpy.
-- **C. Models and forest.** Broadleaf and pine trees, undergrowth, stone retaining walls,
-  roadside tea houses, distance stones, and the fort ruins on the hill. Trees need near, far
-  and flat distant versions: overdraw from leaves is the main performance risk.
-- **D. The ride.** Free ride and one time trial with 8–12 checkpoints. Add a `paved` surface
-  to `tuning.js`. Every hairpin must be rideable on both vehicles without stopping.
-- **E. Finish.** Add the place to the menus, with its own light, haze and birdsong or river
-  sound. Run every check, update README, CREDITS and the skill, deploy, and play the live site.
+- **A. City.** About 4 x 4 km of central Kathmandu from OpenStreetMap: streets, buildings, river.
+- **B. On foot.** Walk, run, jump, get on and off any motorbike or scooter; mouse camera.
+- **C. People and traffic.** Crowds that walk, flee and react; vehicles that keep to the left.
+- **D. Fighting.** Fists and guns, health, enemies that shoot back, police and a wanted level.
+- **E. Missions and money.** A story line of missions, side jobs, shops, saving.
+- **F. Finish.** Day and night, sound, menus, every check, documents, deployment.
 
 ## Feel: decided by the owner, do not undo
 - **Braking in a corner must stay calm.** The line may only tighten slowly while the brake is
@@ -102,9 +95,11 @@ adds **one level: the BP Highway below Sindhuli Gadhi**. Nothing else from PLAN.
   Copernicus attribution and "© OpenStreetMap contributors" if OSM is used.
 - No real brand names or logos on vehicles or signs.
 - Treat temples, chortens and mani walls respectfully: they are obstacles to ride around,
-  never things to smash or score points from.
+  never things to smash or score points from. No mission, enemy or shootout takes place inside
+  a temple or stupa ground, and weapons are put away there.
+- People, gangs and police units are invented. No real person, party, caste, ethnic or religious
+  group is a target or a villain. No children among the people who can be hurt.
 
 ## Finish
-When Milestone 2 is done, the final commit updates `README.md` (new level, screenshots, what
-Milestone 3 would add). Then print the repo URL, the Pages URL, the measured frame rates and
-what could not be checked.
+When Milestone 3 is done, the final commit updates `README.md`. Then print the repo URL, the
+Pages URL, the measured frame rates and what could not be checked.

@@ -36,3 +36,12 @@ Milestone 2 finished on 2026-12-25. Final frame rates at 1080p are in the README
 
 - Birdsong and tyre sound by ear, the highway ridden by hand, a physical gamepad, and Firefox.
 - Medium on Intel is at its limit on the highway: it holds 70 % at first and drops to 60 % after a dense stretch.
+
+# Milestone 3: Kathmandu open world
+
+- [ ] A. City: terrain, streets, buildings, river
+- [ ] B. On foot, and on and off vehicles
+- [ ] C. People and traffic
+- [ ] D. Fighting, health, police
+- [ ] E. Missions, money, shops, saving
+- [ ] F. Day and night, sound, menus, checks, deployment

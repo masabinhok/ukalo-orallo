@@ -230,11 +230,13 @@ export class Combat {
     if (!level) { this.heat = Math.max(0, this.heat - dt * 0.012); return; }
     const p = world.position, list = this.fighters.filter((c) => c.role === 'police');
     if (list.some((c) => c.sees)) { this.unseen = 0; this.known = { x: p.x, z: p.z }; }
-    else if ((this.unseen += dt) > 12 + level * 5) { this.heat = level - 1 + 0.4; this.unseen = 6; if (level === 1) { this.clearWanted(); world.game.hud.toast('The police have lost you'); return; } }
+    else if ((this.unseen += dt) > 8 + level * 3) { this.heat = level - 1 + 0.4; this.unseen = 6; if (level === 1) { this.clearWanted(); world.game.hud.toast('The police have lost you'); return; } }
     for (const c of list) if (flat(c.person.position, p) > 135) world.crowd.remove(c);
     if ((this.spawnTimer -= dt) > 0 || list.length >= POLICE[level]) return;
     this.spawnTimer = 2.2;
-    const far = world.onFoot ? 0 : 25, near = world.streets.around(p.x, p.z, 85 + far).filter((n) => flat(n, p) > 42 + far && !this.quiet(n.x, n.z));
+    const far = world.onFoot ? 0 : 25, near = world.streets.around(p.x, p.z, 85 + far).filter((n) => flat(n, p) > 42 + far && !this.quiet(n.x, n.z)
+      // Out of sight, they search where the player was last seen.
+      && (this.unseen < 4 || !this.known || flat(n, this.known) < 80));
     for (let i = 0; i < 8; i++) {
       const n = near[Math.floor(Math.random() * near.length)];
       if (!n || world.visible(n.x, n.z, 120)) continue;

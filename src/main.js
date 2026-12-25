@@ -39,6 +39,9 @@ const shell = new Shell(ui, settings, {
     return (/ANGLE \([^,]*, ([^,]*)/.exec(name)?.[1] ?? name).replace(/^ANGLE Metal Renderer: |\/PCIe.*|\(0x.*|Direct3D.*/g, '').trim();
   },
   isTrial: () => !!game.race,
+  mission: () => game.open?.story.mission,
+  giveUp: () => { game.open.story.fail('You gave up'); game.setState('riding'); },
+  buy(key) { const { story } = game.open; story.buy(key); game.shop = story.goods(story.shop); shell.show('shop', game.shop, `[data-value="${key}"]`); },
   reload: () => location.reload(),
   async start(mode) {
     if (busy) return;
@@ -111,7 +114,7 @@ try {
     audio.setRiding(state === 'riding');
     game.hud.visible = state === 'riding';
     if (query.has('play') && state === 'finished') return;
-    if (state === 'paused') shell.show('pause');
+    if (state === 'paused') shell.show(game.shop ? 'shop' : 'pause', game.shop);
     if (state === 'riding') shell.hide();
   });
   game.on('race', (event) => { if (event === 'go') audio.go(); else if (event === 'checkpoint') audio.checkpoint(); else audio.finish(); });

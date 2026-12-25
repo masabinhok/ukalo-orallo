@@ -57,7 +57,7 @@ export class Traffic {
       if (n === from || d < 0.3 || !this.#open(n, v.kind)) continue;
       if (n.street.oneway && n.street === to.street && n.id < to.id) continue;
       const turn = Math.abs(wrap(Math.atan2(n.x - to.x, n.z - to.z) - h));
-      if (turn < 2) options.push([n, Math.exp(-turn * 1.6) * (0.4 + n.street.half * 0.2)]);
+      if (v.runner && turn < 2.2) { const p = this.world.position; options.push([n, Math.exp(-turn) * n.street.half * Math.exp((Math.hypot(n.x - p.x, n.z - p.z) - Math.hypot(to.x - p.x, to.z - p.z)) * 0.3)]); } else if (turn < 2) options.push([n, Math.exp(-turn * 1.6) * (0.4 + n.street.half * 0.2)]);
     }
     let r = Math.random() * options.reduce((s, o) => s + o[1], 0);
     for (const [n, w] of options) if ((r -= w) <= 0) return n;
@@ -78,6 +78,15 @@ export class Traffic {
       this.moving.push(v);
       return;
     }
+  }
+
+  /** Somebody who rides away from the player, for a chase. */
+  flee(kind, n, from) {
+    const next = n.links.map((l) => l.to).reduce((a, q) => (Math.hypot(q.x - from.x, q.z - from.z) > Math.hypot(a.x - from.x, a.z - from.z) ? q : a));
+    const v = this.#add(kind, n.x, n.z, Math.atan2(next.x - n.x, next.z - n.z), [0.62, 0.27, 0.015], false);
+    Object.assign(v, { from: n, to: next, top: 11, wait: 0, runner: true });
+    this.moving.push(v);
+    return v;
   }
 
   /** The point beside `node` in the left lane of someone who comes from `v.from`. */
@@ -108,7 +117,7 @@ export class Traffic {
     if ((this.timer -= dt) <= 0) {
       this.timer = 0.4;
       this.#parkedAround();
-      for (const v of [...this.moving]) { const d = Math.hypot(v.position.x - p.x, v.position.z - p.z); if (d > 230 || (d > 60 && v.wait > 9 && !this.world.visible(v.position.x, v.position.z, 150))) this.remove(v); }
+      for (const v of [...this.moving]) { if (v.runner) continue; const d = Math.hypot(v.position.x - p.x, v.position.z - p.z); if (d > 230 || (d > 60 && v.wait > 9 && !this.world.visible(v.position.x, v.position.z, 150))) this.remove(v); }
       for (let i = first ? this.count : 2; i-- > 0 && this.moving.length < this.count;) this.#spawn(first);
     }
     const danger = this.world.danger;
@@ -151,7 +160,7 @@ export class Traffic {
   /** The closest two-wheeler that can be taken from here. */
   bikeNear(p) {
     let best = null, d = 2.3;
-    for (const v of this.fleet.items) { const q = Math.hypot(v.position.x - p.x, v.position.z - p.z); if (v.size.two && q < d && v.speed < 5) { d = q; best = v; } }
+    for (const v of this.fleet.items) { const q = Math.hypot(v.position.x - p.x, v.position.z - p.z); if (v.size.two && !v.runner && q < d && v.speed < 5) { d = q; best = v; } }
     return best;
   }
 

@@ -192,10 +192,18 @@ export class Shell {
     return `<main class="side"><h2>Paused</h2>
       <nav class="menu">
         <button data-do="resume" data-first>Resume</button>
+        ${this.actions.mission() ? '<button data-do="giveUp">Give up the mission</button>' : ''}
         <button data-do="restart">${this.actions.isTrial() ? 'Restart the trial' : 'Back to the start'}</button>
         <button data-do="show" data-value="settings">Settings</button>
         <button data-do="quit">Quit to title</button>
       </nav></main>`;
+  }
+
+  _shop({ title, items, money }) {
+    const rs = (n) => (n ? `Rs ${n.toLocaleString('en-IN')}` : 'Free');
+    return `<main class="side"><h2>${esc(title)}</h2><p class="best">You have <b>${rs(money).replace('Free', 'Rs 0')}</b></p>
+      <ul class="goods">${items.map((i) => `<li><button data-do="buy" data-value="${i.key}" ${i.off || i.price > money ? 'aria-disabled="true"' : ''}><b>${esc(i.label)}</b><span>${rs(i.price)}</span><small>${esc(i.price > money ? 'Not enough money' : i.note)}</small></button></li>`).join('')}</ul>
+      <button class="go" data-do="resume" data-first>Leave</button></main>`;
   }
 
   _results(race) {

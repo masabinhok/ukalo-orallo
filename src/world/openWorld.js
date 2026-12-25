@@ -7,6 +7,8 @@ import { loadModel } from '../core/models.js';
 import { Crowd } from './crowd.js';
 import { Traffic } from './traffic.js';
 import { Combat } from './combat.js';
+import { Story } from './story.js';
+import { CLOTHES } from './places.js';
 import { loadWorld, saveWorld } from '../core/storage.js';
 
 const WALK = 1.7, RUN = 5.4, CROUCH = 1.2;
@@ -22,7 +24,9 @@ export class OpenWorld {
     world.crowd = new Crowd(world);
     world.combat = new Combat(world);
     world.combat.select(world.purse.weapon);
-    game.engine.scene.add(world.combat.effects.group);
+    world.story = new Story(world);
+    world.dressPlayer();
+    game.engine.scene.add(world.combat.effects.group, world.story.shafts);
     return world;
   }
 
@@ -44,7 +48,9 @@ export class OpenWorld {
   get speed() { return this.onFoot ? this.player.speed : this.game.vehicle.speed; }
 
   start() {
-    const { spawn, terrain } = this.game.level, x = spawn.x + Math.cos(spawn.yaw) * 1.3, z = spawn.z - Math.sin(spawn.yaw) * 1.3;
+    const { terrain } = this.game.level, room = this.purse.room && this.story.shops.find((s) => s.id === 'room'), spawn = room ? { ...room, yaw: this.game.level.nearestRoad(room).yaw } : this.game.level.spawn;
+    if (room) this.game.respawn({ x: room.node.x, z: room.node.z, yaw: spawn.yaw });
+    const x = spawn.x + Math.cos(spawn.yaw) * 1.3, z = spawn.z - Math.sin(spawn.yaw) * 1.3;
     this.#stand(x, terrain.heightAt(x, z) + 0.05, z, spawn.yaw);
   }
 
@@ -72,6 +78,11 @@ export class OpenWorld {
     this.game.visual?.setRider(false);
   }
 
+  dressPlayer() {
+    const [, , Shirt, Trim, Trousers] = CLOTHES[this.purse.clothes ?? 0];
+    this.player.colors = dress('jacket', () => 0.35, { Shirt: Trim, Trim: Shirt, Trousers, Shoes: [0.3, 0.29, 0.27, 0] });
+  }
+
   earn(money) { this.purse.money = Math.max(0, this.purse.money + money); this.keep(); }
   keep() { saveWorld(this.purse); }
 
@@ -91,7 +102,7 @@ export class OpenWorld {
     if (why === 'hospital') { this.player.fallen = true; this.player.back = true; } else this.player.act = 'handsup';
     this.player.aiming = this.player.guard = false;
     game.hud.fade(true, why === 'hospital' ? 'You are hurt' : 'Arrested');
-    this.onFall?.(why);
+    this.story.fail(why === 'hospital' ? 'You were hurt' : 'You were arrested');
   }
   #wake() {
     const { combat, game, purse } = this, hospital = this.why === 'hospital', { data } = game.level, p = this.walker.position;
@@ -161,7 +172,7 @@ export class OpenWorld {
 
   action(name) {
     if (this.combat.dead) return true;
-    if (name === 'use') { if (this.canMount) this.#mount(); else if (this.bike) this.#take(this.bike); else if (!this.onFoot) this.#dismount(); return true; }
+    if (name === 'use') { if (this.story.use()) return true; if (this.canMount) this.#mount(); else if (this.bike) this.#take(this.bike); else if (!this.onFoot) this.#dismount(); return true; }
     if (!this.onFoot && name === 'reset') return false;
     if (this.onFoot && name === 'reset') { this.combat.reload(); return true; }
     if (this.onFoot && (name === 'weapon' || name === 'weaponBack')) { this.combat.next(name === 'weapon' ? 1 : -1); return true; }
@@ -204,6 +215,7 @@ export class OpenWorld {
     this.traffic.step(dt);
     this.crowd.step(dt);
     combat.step(dt);
+    this.story.step(dt);
     this.#collisions();
   }
 
@@ -229,17 +241,20 @@ export class OpenWorld {
     this.bodies.update(game.engine.camera);
     this.traffic.fleet.update(game.engine.camera);
     this.combat.frame(dt);
+    this.story.frame();
   }
 
   get hint() {
     if (this.combat.zoom || this.combat.dead) return null;
+    if (this.story.hint) return this.story.hint;
     if (this.canMount) return ['use', `Ride your ${this.game.vehicleId}`];
     return this.bike ? ['use', `Take the ${this.bike.kind.split('_')[0]}`] : null;
   }
 
   dispose() {
-    this.game.engine.scene.remove(this.bodies.group, this.traffic.fleet.group, this.combat.effects.group);
+    this.game.engine.scene.remove(this.bodies.group, this.traffic.fleet.group, this.combat.effects.group, this.story.shafts);
     this.keep();
+    this.story.dispose();
     this.combat.dispose();
     this.crowd.dispose();
     this.traffic.dispose();

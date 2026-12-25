@@ -17,6 +17,9 @@ export class Hud {
       <div class="hud-cross" data-r="cross"><i></i><i></i><i></i><i></i></div>
       <div class="hud-purse"><b data-r="money"></b><span data-r="police"></span></div>
       <div class="hud-arms"><b data-r="rounds"></b><span data-r="arms"></span></div>
+      <div class="hud-task"><b data-r="task"></b><span data-r="left"></span></div>
+      <div class="hud-say" data-r="say" role="status"></div>
+      <div class="hud-banner" data-r="banner" role="status"></div>
       <div class="hud-life"><i data-r="life"></i></div>
       <div class="hud-hurt" data-r="hurt"></div>
       <div class="hud-fade" data-r="fade" role="status"></div>
@@ -54,7 +57,7 @@ export class Hud {
   }
 
   /** Shows the parts of the display that belong to the open world. */
-  setOpen(open) { this.el.classList.toggle('open', !!open); if (!open) { this.#text('hint', ''); this.fade(false); } }
+  setOpen(open) { this.open = open; this.el.classList.toggle('open', !!open); if (!open) { this.#text('hint', ''); this.fade(false); } }
 
   /** Red at the side a blow came from; `angle` is measured from straight ahead, to the left. */
   flash(angle = 0) {
@@ -63,9 +66,17 @@ export class Hud {
     hurt.style.setProperty('--y', `${50 - 50 * Math.cos(angle)}%`);
     hurt.classList.remove('on'); void hurt.offsetWidth; hurt.classList.add('on');
   }
+  banner(title, note = '') {
+    const b = this.r.banner;
+    b.replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: note }));
+    b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+  }
   fade(on, text = '') { this.r.fade.textContent = on ? text : ''; this.r.fade.classList.toggle('on', on); }
 
-  #fight({ combat, purse, onFoot, player }) {
+  #fight({ combat, purse, onFoot, player, story }) {
+    this.#text('task', story.task);
+    this.#text('left', story.left == null ? '' : `${Math.floor(story.left / 60)}:${String(Math.floor(story.left % 60)).padStart(2, '0')}`);
+    this.#text('say', story.say ? `${story.say.who}: ${story.say.words}` : '');
     const { r } = this, w = purse.weapons[combat.weapon], armed = onFoot && !!player.weapon;
     this.#text('money', `Rs ${purse.money.toLocaleString('en-IN')}`);
     this.#text('police', combat.wanted ? `Police ${'●'.repeat(combat.wanted)}${'○'.repeat(5 - combat.wanted)}` : '');
@@ -134,6 +145,31 @@ export class Hud {
     }
   }
 
+  /** The way to the next task, shops and opponents. */
+  #guide(c, p, yaw) {
+    const { guide, signs } = this.open.story;
+    if (guide?.path.length) {
+      c.beginPath();
+      c.moveTo(0, 0);
+      for (const n of guide.path) { if (Math.hypot(n.x - p.x, n.z - p.z) > REACH * 1.5) break; c.lineTo(n.x - p.x, n.z - p.z); }
+      c.strokeStyle = '#ffc629'; c.lineWidth = 7; c.stroke();
+    }
+    c.font = '700 26px Khand, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const mark = (x, z, letter, color, r, keep) => {
+      let dx = x - p.x, dz = z - p.z;
+      const d = Math.hypot(dx, dz), edge = REACH * 0.62;
+      if (d > edge) { if (!keep) return; dx *= edge / d; dz *= edge / d; }
+      c.save();
+      c.translate(dx, dz);
+      c.rotate(-yaw - Math.PI);
+      c.beginPath(); c.arc(0, 0, r, 0, 7); c.fillStyle = color; c.fill(); c.strokeStyle = '#0c162a'; c.lineWidth = 3; c.stroke();
+      if (letter) { c.fillStyle = '#0c162a'; c.fillText(letter, 0, 2); }
+      c.restore();
+    };
+    for (const [x, z, letter, kind] of signs) mark(x, z, letter, { shop: '#f6f8fb', foe: '#ff8a66', police: '#7fb2ff' }[kind], letter ? 14 : 8);
+    if (guide) mark(guide.goal.x, guide.goal.z, '', '#ffc629', 12, true);
+  }
+
   /** Heading-up: the road ahead is always at the top, so bends can be read before they arrive. */
   #map(p, yaw, race, at) {
     const c = this.r.map.getContext('2d'), { path, closed } = this.level, n = path.length, s = MAP / 2 / REACH * 1.25;
@@ -144,8 +180,9 @@ export class Hud {
     c.scale(s, s);
     c.lineJoin = c.lineCap = 'round';
     if (this.level.streets) this.#streets(c, p);
+    if (this.open) this.#guide(c, p, yaw);
     c.beginPath();
-    for (let k = -30, first = true; k <= 90; k++) {
+    if (!this.open) for (let k = -30, first = true; k <= 90; k++) {
       const i = closed ? (at + k + n) % n : at + k;
       if (i < 0 || i >= n) continue;
       c[first ? 'moveTo' : 'lineTo'](path[i][0] - p.x, path[i][1] - p.z);

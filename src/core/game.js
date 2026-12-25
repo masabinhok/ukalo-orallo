@@ -185,10 +185,14 @@ export class Game {
 
   setState(state) {
     this.state = state;
+    if (state !== 'paused') this.shop = null;
     this.input.enabled = state === 'riding';
     if (state === 'riding') this.input.capture(); else this.input.release();
     this.emit('state', state);
   }
+
+  /** The street stands still while the player looks at the goods. */
+  openShop(goods) { this.shop = goods; this.setState('paused'); }
 
   /** Back on the road: at the last checkpoint in a race, at the nearest road point otherwise. */
   recover() {

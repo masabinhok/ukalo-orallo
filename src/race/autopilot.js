@@ -28,14 +28,16 @@ export function createAutopilot(game, { pace = 0.68 } = {}) {
 
     // Slow down early enough for the tightest bend within braking distance.
     let limit = vehicle.t.topSpeed;
+    const grip = Math.min(vehicle.t.grip.dirt, vehicle.t.grip[vehicle.surface] ?? 1);
     const horizon = Math.ceil((10 + speed * speed * 0.18) / spacing);
     for (let i = 1; i <= horizon; i++) {
       const bend = Math.abs(wrap(heading(index + i + 1) - heading(index + i - 1))) / (2 * spacing);
-      const corner = Math.sqrt((vehicle.t.grip.dirt * 9.81 * pace * (vehicle.t.cabin ? 0.72 : 1)) / Math.max(bend, 1e-3));
+      const corner = Math.sqrt((grip * 9.81 * pace * (vehicle.t.cabin ? 0.72 : 1)) / Math.max(bend, 1e-3));
       limit = Math.min(limit, Math.sqrt(corner ** 2 + 2 * 3 * Math.max(0, (i - 3) * spacing)));
     }
     // A car needs more room than a bike: off the line or off the course it goes slowly.
     if (vehicle.t.cabin) limit = Math.min(limit, 5 + 14 * Math.max(0, 1 - Math.abs(error) * 1.6) + (near(index) < 2 ? 12 : 0));
+    else if (near(index) > 4) limit = Math.min(limit, 9);
     // Nose against a wall: back out with the wheels turned the other way.
     if (vehicle.t.cabin) {
       stuck = Math.abs(vehicle.speed) < 0.4 && game.race?.state !== 'countdown' ? stuck + 1 : 0;

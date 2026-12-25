@@ -1,8 +1,8 @@
 # Ukalo Orallo (उकालो ओरालो)
 
-*Uphill, downhill.* A browser riding game set in Upper Mustang, Nepal. Take a motorbike or a scooter along 5.5 km of the real Beni–Lo Manthang road, past Chhusang and the red cliffs of the Kali Gandaki, or leave the road and explore.
+*Uphill, downhill.* A browser riding game set in Upper Mustang, Nepal. Take a motorbike or a scooter along 5.6 km of the real Beni–Lo Manthang road, past Chhusang and the red cliffs of the Kali Gandaki, or leave the road and explore.
 
-**[Play it in your browser](https://masabinhok.github.io/ukalo-orallo/)** (desktop Chrome or Firefox with a graphics card)
+**[Play it in your browser](https://masabinhok.github.io/ukalo-orallo/)** (made for desktop Chrome and other Chromium browsers)
 
 ![Title screen](docs/screenshots/title.jpg)
 
@@ -31,7 +31,9 @@
 | Pause | Esc or P | Start |
 | Sound on or off | M | |
 
-If it runs slowly, choose Low under Settings → Graphics.
+These are the starting keys; change them under Settings → Keys. The arrow keys always work.
+
+The game picks a graphics quality for your computer and lowers the resolution when it slows down. If your laptop has two graphics chips, set your browser to use the faster one.
 
 ## Run it locally
 
@@ -70,6 +72,4 @@ The code is under the [MIT licence](LICENSE).
 
 ## Next: Milestone 2
 
-- A Kathmandu gully with modular Newari houses, shop fronts and tangled wires
-- Nagarkot and the BP Highway at Sindhuli Gadhi, using the same terrain and road tools
-- Traffic and animals, time of day, and a level map of Nepal
+The BP Highway below Sindhuli Gadhi: a narrow paved road with hairpins through green forest. Later: a Kathmandu gully, Nagarkot, traffic and a level map of Nepal.

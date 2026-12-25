@@ -44,6 +44,8 @@ Do not put terrain in the shadow maps. Bake sun and sky visibility per height ce
 
 Every lit material goes through `env.patch(material)`. One that is missed gets lit three times, once per cascade light, and has no haze.
 
+Redraw the first cascade every frame, the second every 2nd and the third every 3rd (`shadow.autoUpdate = false`, then `needsUpdate`), and all of them after a camera jump. A skipped cascade keeps its old matrix, so the shadows stay in place.
+
 ## Aerial haze
 
 Replace three's fog. In `applyHaze`:
@@ -63,6 +65,8 @@ Read `references/blender-export.md` before modelling or exporting.
 ## Budgets
 
 Under 1.5 M visible triangles, 300 draw calls and 150 MB per level; the Mustang level downloads about 17 MB of assets. `renderer.info` counts shadow passes as well, so a cascade multiplies whatever casts shadows. When the count explodes, look at shadow casters first: letting only props within about 120 m cast shadows took the village from 7.3 M to 2.1 M.
+
+Adaptive resolution (`keepPace` in `engine.js`) lowers the pixel ratio in steps of 0.1–0.2, down to 60 %, when a second averages over 18.5 ms. It never climbs back to a size that was too slow. On Intel UHD at 1080p this took Medium from 29 to 60 fps at 70 %. Laptops with two chips often give the browser the slow one, so measure on both with `scripts/perf.mjs`.
 
 ## Check by looking
 

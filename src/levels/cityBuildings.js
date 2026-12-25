@@ -145,8 +145,8 @@ export class CityBuildings {
   /** Concrete poles along the streets, with the bundles of cable that hang between them. */
   #poles(f, block) {
     const half = BLOCK / 2;
-    for (const { points, half: w, paving } of this.streets.streets) {
-      if (w < 1.7 || paving === 0 && w < 2) continue;
+    for (const { points, half: w, paving, box } of this.streets.streets) {
+      if (w < 1.7 || paving === 0 && w < 2 || box[0] > block.cx + half + 12 || box[2] < block.cx - half - 12 || box[1] > block.cz + half + 12 || box[3] < block.cz - half - 12) continue;
       let last = null;
       for (let i = 2; i < points.length; i += 5) {
         const a = points[i - 1], n = points[i], l = Math.hypot(n.x - a.x, n.z - a.z) || 1, x = n.x - ((n.z - a.z) / l) * (w + 0.35), z = n.z + ((n.x - a.x) / l) * (w + 0.35);
@@ -176,10 +176,14 @@ export class CityBuildings {
     }
   }
 
-  #details(block) {
+  /** Built in small portions, so that a new block never holds up a frame. */
+  * #details(block) {
     const f = new Faces();
+    let count = 0;
     this.#poles(f, block);
+    yield;
     for (const b of block.list) {
+      if (++count % 8 === 0) yield;
       if (b.style === TEMPLE) continue;
       const r = (i) => hash2(b.seed + i * 31, Math.round(b.x * 3), i);
       b.p.forEach((a, i) => {
@@ -213,17 +217,28 @@ export class CityBuildings {
 
   update(camera, viewScale) {
     const { x, z } = camera.position, near = 230 * viewScale, far = 1200 * viewScale;
-    let budget = this.started ? 1 : Infinity;
+    const first = !this.started;
     this.started = true;
+    if (this.job) this.#work(2);
     // Nearest first, so that near houses hide far ones before those are shaded.
     for (const b of this.blocks.values()) {
       b.mesh.renderOrder = Math.min(0, Math.hypot(b.cx - x, b.cz - z) / 1e4 - 1);
       const d = Math.max(Math.abs(b.cx - x), Math.abs(b.cz - z)) - BLOCK / 2;
       b.mesh.visible = d < far;
       b.mesh.castShadow = d < 110;
-      if (d < near && b.detail === undefined && budget-- > 0) b.detail = this.#details(b);
+      if (d < near && b.detail === undefined && (first || !this.job)) { this.job = { block: b, parts: this.#details(b) }; if (first) this.#work(Infinity); }
       else if (d > near + 120 && b.detail !== undefined) { this.#drop(b.detail); b.detail = undefined; }
       if (b.detail) { b.detail.visible = d < near + 60; b.detail.castShadow = d <= 0; }
+    }
+  }
+
+  /** Goes on with the block in hand for about `ms` milliseconds. */
+  #work(ms) {
+    const { block, parts } = this.job, end = performance.now() + ms;
+    for (;;) {
+      const { done, value } = parts.next();
+      if (done) { block.detail = value; this.job = null; return; }
+      if (performance.now() > end) return;
     }
   }
 

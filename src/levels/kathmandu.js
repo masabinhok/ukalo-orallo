@@ -22,6 +22,7 @@ export async function createKathmanduLevel(engine) {
   const streets = new StreetNetwork(data.streets);
   const buildings = await CityBuildings.create(env, LOOKS.city, houses, terrain, streets, engine.quality.ao !== 'full');
   land.add(buildings.group);
+  for (const b of buildings.blocks.values()) streets.avoid(b.list);
 
   // Trees stand in parks and on open plots, never on a street.
   const tree = [430, 34, 1200, 6, 95];

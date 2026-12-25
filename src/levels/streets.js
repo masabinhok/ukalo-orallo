@@ -39,6 +39,20 @@ export class StreetNetwork {
     b.links.push({ to: a, d });
   }
 
+  /** Takes out the few stretches that the map data leads through a house; a point keeps at least one way out. */
+  avoid(buildings) {
+    const side = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    let gone = 0;
+    for (const { x, z, r, p } of buildings) for (const n of this.around(x, z, r + 4)) for (const { to } of [...n.links]) {
+      if (to.id < n.id || n.links.length < 2 || to.links.length < 2) continue;
+      const a = [n.x, n.z], b = [to.x, to.z];
+      if (!p.some((c, i) => { const d = p[(i + 1) % p.length]; return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0; })) continue;
+      n.links = n.links.filter((l) => l.to !== to); to.links = to.links.filter((l) => l.to !== n);
+      gone++;
+    }
+    return gone;
+  }
+
   /** All points within `r` metres. */
   around(x, z, r) {
     const out = [];

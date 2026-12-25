@@ -41,3 +41,5 @@
 - 2026-12-25 — People and vehicles exist only around the player and appear or vanish only out of sight; the numbers follow the graphics setting.
 - 2026-12-25 — Within 24 m of any mapped temple or stupa weapons are put away for everybody, nobody there can be hit, and shots do not hurt the player.
 - 2026-12-25 — Hits show as dust from clothes, never blood. At level one the police arrest with bare hands; they shoot from level two.
+- 2026-12-25 — The gang (Black Kites), Raka, Maya, Bikram and all shops are invented; places are only street corners, never named real businesses. Vehicles take no damage, so the workshop sells paint instead of repairs.
+- 2026-12-25 — Police without sight of the player search where they last saw them; losing them takes about 11 s at level one and 45 s at level four.

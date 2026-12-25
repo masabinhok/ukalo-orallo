@@ -44,5 +44,5 @@ Milestone 2 finished on 2026-12-25. Final frame rates at 1080p are in the README
 - [x] C. People and traffic: crowds that walk, talk, flee and cower; traffic on the left; any motorbike or scooter can be taken
   - Open: Medium on the Intel chip read 60 fps at 60 % resolution while Firefox was busy on the same machine. Measure again alone.
 - [x] D. Fighting: fists, pistol, shotgun, rifle; health; opponents that take cover; police with five levels; quiet temple grounds
-- [ ] E. Missions, money, shops, saving
+- [x] E. Ten story missions, deliveries, six gang corners, shops (food, weapons, clothes, paint, room), saving; `scripts/story-check.mjs` plays all of them
 - [ ] F. Day and night, sound, menus, checks, deployment

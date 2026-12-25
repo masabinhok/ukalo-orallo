@@ -14,6 +14,7 @@ const TEXTURES = {
   gravelly_sand: { size: 1024 },
   ganges_river_pebbles: { size: 1024 },
   cliff_side: { size: 1024 },
+  rustic_stone_wall: { size: 1024 },
 };
 
 async function cached(url, file) {

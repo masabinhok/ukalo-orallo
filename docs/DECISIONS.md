@@ -16,3 +16,5 @@
 - 2026-12-25 — The far mountains are the same DEM out to 32 km, at 128 m spacing, so the snow peaks stand where they really are.
 - 2026-12-25 — No separate road mesh: the terrain shader paints the road from a distance field, which avoids flicker between two surfaces and gives soft edges.
 - 2026-12-25 — Chortens and mani walls are solid and stand clear of the road. They give no points and cannot be damaged.
+- 2026-12-25 — Sound is synthesised with Web Audio (engine, wind, tyres, chimes): nothing to download or credit, and the engine follows the revs exactly.
+- 2026-12-25 — Changing the graphics quality rebuilds the level and restores the rider's place and the running race, because shadow cascades and scatter density are fixed when a level loads.

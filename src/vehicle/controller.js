@@ -8,8 +8,8 @@ const clamp = THREE.MathUtils.clamp;
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
 /**
- * Arcade two-wheeler. Rapier moves the body and resolves collisions; two raycast
- * wheels carry it. Heading and pitch are steered directly through the angular
+ * Arcade vehicle. Rapier moves the body and resolves collisions; two raycast wheels
+ * carry a bike, four a car. Heading and pitch are steered directly through the angular
  * velocity, so the bike can never fall over. Lean is only a value for the visuals.
  *
  * Local axes: +Z forward, +Y up, +X left. The body origin is on the ground
@@ -27,10 +27,10 @@ export class VehicleController {
       RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setCcdEnabled(true).setAngularDamping(0).setLinearDamping(0),
     );
     // The box floats above the wheels' travel, so it only touches obstacles.
-    const half = tuning.wheelBase / 2 + tuning.wheelRadius * 0.75;
+    const half = tuning.length ? tuning.length / 2 : tuning.wheelBase / 2 + tuning.wheelRadius * 0.75, tall = tuning.height ? tuning.height - 0.46 : 0.8;
     this.collider = world.createCollider(
-      RAPIER.ColliderDesc.roundCuboid(tuning.halfWidth - 0.1, 0.3, half - 0.1, 0.1)
-        .setTranslation(0, 0.82, 0).setMass(180).setFriction(0.05).setRestitution(0.12)
+      RAPIER.ColliderDesc.roundCuboid(tuning.halfWidth - 0.1, tall / 2 - 0.1, half - 0.1, 0.1)
+        .setTranslation(0, 0.42 + tall / 2, 0).setMass(tuning.mass ?? 180).setFriction(0.05).setRestitution(0.12)
         .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min),
       this.body,
     );
@@ -40,11 +40,12 @@ export class VehicleController {
     this.prevPosition = new THREE.Vector3();
     this.prevRotation = new THREE.Quaternion();
     this.velocity = new THREE.Vector3();
-    this.wheels = [1, -1].map((side) => ({
-      z: (side * tuning.wheelBase) / 2, compression: 0, grounded: false, spin: 0,
+    // Front and rear, for a car first on the left and then on the right.
+    this.wheels = (tuning.track ? [[1, 1], [-1, 1], [1, -1], [-1, -1]] : [[1, 0], [-1, 0]]).map(([end, side]) => ({
+      z: (end * tuning.wheelBase) / 2, x: (side * (tuning.track ?? 0)) / 2, compression: 0, grounded: false, spin: 0,
       point: new THREE.Vector3(), normal: new THREE.Vector3(0, 1, 0),
     }));
-    this.v = { up: new THREE.Vector3(), fwd: new THREE.Vector3(), left: new THREE.Vector3(), n: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), q: new THREE.Quaternion() };
+    this.v = { up: new THREE.Vector3(), fwd: new THREE.Vector3(), left: new THREE.Vector3(), side: new THREE.Vector3(), n: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), q: new THREE.Quaternion() };
     this.reset(this.position, 0);
   }
 
@@ -65,7 +66,7 @@ export class VehicleController {
     this.rotation.copy(this.body.rotation());
   }
 
-  get grounded() { return this.wheels[0].grounded || this.wheels[1].grounded; }
+  get grounded() { return this.wheels.some((w) => w.grounded); }
   get kmh() { return Math.abs(this.speed) * 3.6; }
 
   /** One fixed tick, before world.step(). Input: throttle 0..1, brake 0..1, steer -1..1 (left +), drift bool, hold bool (parked). */
@@ -89,10 +90,12 @@ export class VehicleController {
     // --- Raycast wheels -----------------------------------------------------
     const reach = t.suspension.rest + t.wheelRadius;
     const lift = 0.35; // start the ray higher, so a wheel pushed underground still finds the surface
+    const share = 1 / this.wheels.length;
     let load = 0, contacts = 0;
     v.n.set(0, 0, 0);
+    v.side.set(1, 0, 0).applyQuaternion(this.rotation);
     for (const w of this.wheels) {
-      const o = v.b.copy(this.position).addScaledVector(v.fwd, w.z).addScaledVector(v.up, reach + lift);
+      const o = v.b.copy(this.position).addScaledVector(v.fwd, w.z).addScaledVector(v.side, w.x).addScaledVector(v.up, reach + lift);
       const ray = new RAPIER.Ray(o, { x: -v.up.x, y: -v.up.y, z: -v.up.z });
       const hit = this.world.castRayAndGetNormal(ray, reach + lift + t.suspension.rest * 0.55, true, undefined, undefined, this.collider);
       const was = w.compression;
@@ -103,7 +106,7 @@ export class VehicleController {
         w.normal.copy(hit.normal);
         if (w.normal.y < 0) w.normal.negate();
         const rate = clamp((w.compression - was) / dt, -6, 6);
-        load += Math.max(0, G * 0.5 + t.suspension.stiffness * w.compression * 0.5 + t.suspension.damping * rate * 0.5);
+        load += Math.max(0, (G + t.suspension.stiffness * w.compression + t.suspension.damping * rate) * share);
         v.n.add(w.normal);
         contacts++;
       } else {
@@ -117,11 +120,15 @@ export class VehicleController {
 
     // --- Ground frame ---------------------------------------------------------
     const target = v.n;
-    if (contacts === 2) {
+    if (contacts === 4) {
+      // A car lies in the plane of its four wheels.
+      const [fl, rl, fr, rr] = this.wheels, along = v.b.copy(fl.point).add(fr.point).sub(rl.point).sub(rr.point), across = v.left.copy(fl.point).add(rl.point).sub(fr.point).sub(rr.point);
+      target.crossVectors(along, across).normalize();
+    } else if (contacts === 2 && !t.track) {
       // Pitch follows the line between the contact points, roll follows the surface a little.
       const along = v.b.subVectors(this.wheels[0].point, this.wheels[1].point).normalize();
       target.normalize().lerp(UP, 0.55).addScaledVector(along, -target.dot(along)).normalize();
-    } else if (contacts === 1) target.normalize().lerp(UP, 0.5).normalize();
+    } else if (contacts) target.normalize().lerp(UP, 0.5).normalize();
     else target.copy(UP);
 
     this.surface = grounded ? this.surfaceAt(this.position.x, this.position.z) : 'air';
@@ -205,7 +212,7 @@ export class VehicleController {
     this.throttle = damp(this.throttle, input.throttle, 9, dt);
     this.braking = input.brake > 0 && vf > 0.4;
     const leanTarget = clamp(Math.atan((this.yawRate * vf) / G) * 1.15, -t.maxLean, t.maxLean);
-    this.lean = damp(this.lean, this.down ? this.down * 1.36 : grounded ? leanTarget : this.steer * 0.25, this.down ? 5 : 7, dt);
+    this.lean = damp(this.lean, this.down ? this.down * 1.36 : grounded || t.cabin ? leanTarget : this.steer * 0.25, this.down ? 5 : 7, dt);
     for (const w of this.wheels) w.spin += ((w.z < 0 && input.drift ? 0.15 : 1) * vf * dt) / t.wheelRadius;
     this.#updateGearbox(dt);
   }

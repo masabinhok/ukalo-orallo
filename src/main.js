@@ -63,7 +63,12 @@ const shell = new Shell(ui, settings, {
   },
   resume: () => game.setState('riding'),
   restart: () => { shell.hide(); game.start(game.mode); },
-  quit: () => { game.showcase(); shell.show('title'); },
+  async quit() {
+    if (busy) return;
+    busy = true;
+    // The player may have come back in somebody else's taxi.
+    try { game.leaveWorld(); await game.setVehicle(settings.vehicle); game.showcase(); shell.show('title'); } catch (e) { fail(e); } finally { busy = false; }
+  },
   async choose(name, value) {
     if (busy) return;
     busy = true;

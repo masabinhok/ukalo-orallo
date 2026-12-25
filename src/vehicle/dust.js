@@ -66,8 +66,8 @@ export class Dust {
       const effort = Math.min(1, speed / 24) ** 1.5 + Math.min(1, vehicle.slip / 4) * 0.9 + (vehicle.throttle > 0.7 && speed < 7 && speed > 0.5 ? 0.35 : 0) + vehicle.landing * 6;
       this.debt += kind.rate * effort * dt;
       this.f.set(0, 0, 1).applyQuaternion(visual.root.quaternion);
-      this.p.setFromMatrixPosition(visual.rear.matrixWorld);
       while (this.debt >= 1) {
+        this.p.setFromMatrixPosition((visual.rears ? visual.rears[this.next % 2] : visual.rear).matrixWorld);
         this.debt--;
         const i = (this.next = (this.next + 1) % MAX), r = () => Math.random() - 0.5, back = Math.random() * speed * dt;
         position.setXYZ(i, this.p.x + r() * 0.22 - this.f.x * (0.2 + back), this.p.y - vehicle.t.wheelRadius + 0.1, this.p.z + r() * 0.22 - this.f.z * (0.2 + back));

@@ -3,7 +3,7 @@
  * Used by the automated play-through (`?autopilot`).
  */
 export function createAutopilot(game, { pace = 0.68 } = {}) {
-  let index = 0;
+  let index = 0, stuck = 0, back = 0;
   return () => {
     const { vehicle, level } = game;
     const { path, closed } = level, n = path.length;
@@ -31,9 +31,17 @@ export function createAutopilot(game, { pace = 0.68 } = {}) {
     const horizon = Math.ceil((10 + speed * speed * 0.18) / spacing);
     for (let i = 1; i <= horizon; i++) {
       const bend = Math.abs(wrap(heading(index + i + 1) - heading(index + i - 1))) / (2 * spacing);
-      const corner = Math.sqrt((vehicle.t.grip.dirt * 9.81 * pace) / Math.max(bend, 1e-3));
+      const corner = Math.sqrt((vehicle.t.grip.dirt * 9.81 * pace * (vehicle.t.cabin ? 0.72 : 1)) / Math.max(bend, 1e-3));
       limit = Math.min(limit, Math.sqrt(corner ** 2 + 2 * 3 * Math.max(0, (i - 3) * spacing)));
     }
-    return { throttle: speed < limit ? 1 : 0, brake: speed > limit * 1.12 ? 1 : 0, steer: Math.max(-1, Math.min(1, error * 3.2)), drift: false };
+    // A car needs more room than a bike: off the line or off the course it goes slowly.
+    if (vehicle.t.cabin) limit = Math.min(limit, 5 + 14 * Math.max(0, 1 - Math.abs(error) * 1.6) + (near(index) < 2 ? 12 : 0));
+    // Nose against a wall: back out with the wheels turned the other way.
+    if (vehicle.t.cabin) {
+      stuck = Math.abs(vehicle.speed) < 0.4 && game.race?.state !== 'countdown' ? stuck + 1 : 0;
+      if (stuck > 60) { stuck = 0; back = 110; }
+      if (back-- > 0) return { throttle: 0, brake: 1, steer: error > 0 ? -1 : 1, drift: false };
+    }
+    return { throttle: speed < limit ? 1 : 0, brake: speed > limit * 1.12 ? 1 : 0, steer: Math.max(-1, Math.min(1, error * (vehicle.t.cabin ? 2.2 : 3.2))), drift: false };
   };
 }

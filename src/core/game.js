@@ -6,6 +6,7 @@ import { ChaseCamera } from './chaseCamera.js';
 import { VEHICLES } from '../vehicle/tuning.js';
 import { VehicleController } from '../vehicle/controller.js';
 import { VehicleVisual } from '../vehicle/visual.js';
+import { CarVisual } from '../vehicle/carVisual.js';
 import { Dust } from '../vehicle/dust.js';
 import { Race } from '../race/race.js';
 import { GateMarkers } from '../race/gates.js';
@@ -79,11 +80,12 @@ export class Game {
 
   async setVehicle(id) {
     if (this.vehicleId === id && this.vehicle) return;
-    const visual = await VehicleVisual.load(this.level.env, id, VEHICLES[id]);
+    const visual = await (VEHICLES[id].cabin ? CarVisual : VehicleVisual).load(this.level.env, id, VEHICLES[id]);
     this.#removeVehicle();
     this.vehicleId = id;
     this.visual = visual;
     this.vehicle = new VehicleController(this.physics.world, VEHICLES[id], (x, z) => this.level.terrain.surfaceAt(x, z));
+    this.camera.view = VEHICLES[id].view;
     this.engine.scene.add(visual.root);
     this.respawn(this.level.spawn);
   }
@@ -131,14 +133,14 @@ export class Game {
     this.cinematic = (cam, dt, game) => {
       t += dt;
       const p = game.pose.position, yaw = game.vehicleYaw + (this.level.showcase?.view ?? 2.5) + Math.sin(t * 0.12) * 0.4;
-      const d = 5.2;
+      const cabin = this.vehicle.t.cabin, d = cabin ? 7.4 : 5.2;
       eye.set(p.x + Math.sin(yaw) * d, 0, p.z + Math.cos(yaw) * d);
       eye.y = Math.max(p.y + 1.25 + Math.sin(t * 0.07) * 0.2, game.level.terrain.heightAt(eye.x, eye.z) + 0.5);
       cam.position.copy(eye);
       cam.up.set(0, 1, 0);
       // Aim left of the vehicle, so it stands clear of the menu panel.
       const wide = Math.min(1, innerWidth / innerHeight - 0.6);
-      side.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(-1.35 * Math.max(wide, 0));
+      side.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(-(cabin ? 1.8 : 1.35) * Math.max(wide, 0));
       cam.lookAt(p.x + side.x, p.y + 1.15, p.z + side.z);
       cam.fov = 48;
       cam.updateProjectionMatrix();

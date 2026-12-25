@@ -17,6 +17,8 @@ export class Environment {
    * @param {object} o
    * @param {string} o.hdri         equirectangular sky without ground
    * @param {number} o.sunAzimuth   wanted sun direction, radians from +X towards +Z
+   * @param {number} o.shadowLayers most shadow cascades; a street needs fewer than a wide valley
+   * @param {number} o.shadowReach  share of the preset's shadow distance
    * @param {number[]} o.ground     average ground albedo, used as bounce light
    */
   static async load(engine, o) {
@@ -31,7 +33,7 @@ export class Environment {
     const { quality, scene, camera } = engine;
     engine.exposure = o.exposure ?? 1;
     this.csm = new CSM({
-      parent: scene, camera, cascades: quality.cascades, maxFar: quality.shadowFar, mode: 'practical',
+      parent: scene, camera, cascades: Math.min(quality.cascades, o.shadowLayers ?? 3), maxFar: quality.shadowFar * (o.shadowReach ?? 1), mode: 'practical',
       shadowMapSize: quality.shadowMap, lightDirection: this.sunDirection.clone().negate(),
       lightIntensity: o.sunIntensity ?? 4, lightNear: 1, lightFar: 900, lightMargin: 220, shadowBias: -0.00025,
     });

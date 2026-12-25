@@ -14,7 +14,7 @@ export async function createKathmanduLevel(engine) {
   const [land, houses] = await Promise.all([
     loadLandscape(engine, 'kathmandu', {
       hdri: 'morning', look: LOOKS.city, props: 'highway-props',
-      sky: { sunIntensity: 5, sunColor: 0xffe6c4, skyIntensity: 1.1, exposure: 1.1, ground: [0.2, 0.165, 0.13], haze: { density: 0.0005, falloff: 0.004, base: 0 } },
+      sky: { sunIntensity: 5, sunColor: 0xffe6c4, skyIntensity: 1.1, exposure: 1.1, shadowLayers: 2, shadowReach: 0.7, ground: [0.2, 0.165, 0.13], haze: { density: 0.0005, falloff: 0.004, base: 0 } },
     }),
     gunzip('kathmandu', 'buildings'),
   ]);

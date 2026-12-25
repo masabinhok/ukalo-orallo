@@ -127,8 +127,8 @@ export const smooth1 = (a, sigma) => {
 };
 
 /** Spreads the parts of a height profile that are steeper than `max` over their neighbours. */
-export function limitGrade(profile, step, max) {
-  for (let pass = 0; pass < 200; pass++) {
+export function limitGrade(profile, step, max, passes = 200) {
+  for (let pass = 0; pass < passes; pass++) {
     let moved = 0;
     for (let i = 1; i < profile.length; i++) {
       const over = Math.abs(profile[i] - profile[i - 1]) - max * step;

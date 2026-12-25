@@ -7,7 +7,7 @@ import sharp from 'sharp';
 
 const RAW = 'data/polyhaven';
 const OUT = 'public/assets';
-const HDRI = { id: 'kloofendal_48d_partly_cloudy_puresky', res: '2k' };
+const HDRIS = { sky: 'kloofendal_48d_partly_cloudy_puresky', morning: 'qwantani_mid_morning_puresky' };
 // `size` is the edge length in pixels of the converted maps.
 const TEXTURES = {
   rocky_trail: { size: 1024 },
@@ -15,6 +15,10 @@ const TEXTURES = {
   ganges_river_pebbles: { size: 1024 },
   cliff_side: { size: 1024 },
   rustic_stone_wall: { size: 1024 },
+  forest_leaves_02: { size: 1024 },
+  asphalt_02: { size: 1024 },
+  leafy_grass: { size: 1024 },
+  brown_mud_rocks_01: { size: 1024 },
 };
 
 async function cached(url, file) {
@@ -32,8 +36,10 @@ await fs.mkdir(RAW, { recursive: true });
 await fs.mkdir(`${OUT}/textures`, { recursive: true });
 await fs.mkdir(`${OUT}/hdri`, { recursive: true });
 
-const sky = (await files(HDRI.id)).hdri[HDRI.res].hdr;
-await fs.writeFile(`${OUT}/hdri/sky.hdr`, await cached(sky.url, `${HDRI.id}_${HDRI.res}.hdr`));
+for (const [name, id] of Object.entries(HDRIS)) {
+  const { url } = (await files(id)).hdri['2k'].hdr;
+  await fs.writeFile(`${OUT}/hdri/${name}.hdr`, await cached(url, `${id}_2k.hdr`));
+}
 
 for (const [id, { size }] of Object.entries(TEXTURES)) {
   const f = await files(id);

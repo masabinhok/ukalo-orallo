@@ -13,8 +13,9 @@ import { elevation, farElevation, gridSampler, overpass, packHeights, planes, pr
 
 const id = process.argv[2];
 const { default: level } = await import(`./levels/${id}.mjs`);
-const N = 2049, CELL = 2, MIN = -((N - 1) * CELL) / 2, HEIGHT_SCALE = 0.0125;
+const N = 2049, CELL = 2, MIN = -((N - 1) * CELL) / 2;
 const FAR_N = 513, FAR_CELL = level.farCell ?? 128, FAR_MIN = -((FAR_N - 1) * FAR_CELL) / 2;
+const HEIGHT_SCALE = level.heightScale ?? 0.0125; // metres per step
 const RAW = `data/${id}`, OUT = `public/assets/${id}`, SUN = sunVector(id);
 await fs.mkdir(RAW, { recursive: true });
 await fs.mkdir(OUT, { recursive: true });
@@ -30,6 +31,7 @@ const { h, masks, info, color } = level.shape({ N, CELL, MIN, base, osm, toXZ: g
 
 let lo = Infinity, hi = -Infinity;
 for (const v of h) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+if (!Number.isFinite(lo + hi)) throw new Error('The terrain has cells without a height.');
 for (let k = 0; k < h.length; k++) h[k] -= lo;
 console.log(`heights ${lo.toFixed(0)}..${hi.toFixed(0)} m`);
 const light = bakeLight(h, N, CELL, SUN, { rays: 10, reach: 900 });
@@ -57,7 +59,7 @@ for (let k = 0; k < far.length; k++) {
 await pack('far', Buffer.concat([packHeights(far, FAR_N, 0.2), planes(FAR_N, (k) => farLight[k * 4], (k) => farLight[k * 4 + 1])]));
 
 await fs.writeFile(`${OUT}/level.json`, JSON.stringify({
-  n: N, cell: CELL, heightScale: HEIGHT_SCALE, baseAltitude: Math.round(lo), pathStep: info.pathStep,
+  n: N, cell: CELL, heightScale: HEIGHT_SCALE, heightOffset: Math.floor(Math.round(h[0] / HEIGHT_SCALE) / 65536) * 65536 * HEIGHT_SCALE || undefined, baseAltitude: Math.round(lo), pathStep: info.pathStep,
   far: { n: FAR_N, cell: FAR_CELL, heightScale: 0.2, offset: -1500 }, ...info,
 }));
 

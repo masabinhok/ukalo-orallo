@@ -235,6 +235,76 @@ const HIGHWAY_ALBEDO = /* glsl */`
   }
 `;
 
+// --- Kathmandu: dusty asphalt, brick lanes, pavements, parks, brown rivers ---------------------------
+const CITY_ALBEDO = /* glsl */`
+  vec3 groundNormal;
+  float groundRoughness;
+  {
+    vec3 p = vWorld;
+    float dist = distance( p, cameraPosition );
+    vec2 at = ( p.xz - uTerrainRect.xy ) * uTerrainRect.zw;
+    vec4 baked = texture2D( uTerrainLight, at );
+    vec4 mask = texture2D( uMasks, at );
+    vec3 n = vec3( baked.b * 2.0 - 1.0, 0.0, baked.a * 2.0 - 1.0 );
+    n.y = sqrt( max( 1.0 - dot( n, n ), 0.0025 ) );
+    vec4 nBig = texture2D( uNoise, p.xz * 0.0031 );
+    vec4 nMid = texture2D( uNoise, p.xz * 0.0237 );
+    vec4 nFine = texture2D( uNoise, p.xz * 0.13 );
+    float far = smoothstep( 20.0, 110.0, dist );
+    float kerb = mask.r * 16.0 - 8.0; // metres to the edge of the street, negative on it
+
+    // Yards and open ground: trodden earth, dust and rubble.
+    Ground g = softened( groundLayer( 5.0, p.xz * 0.37 ), vec3( 0.17 ), far );
+    g.color = mix( vec3( 0.27, 0.215, 0.15 ), vec3( 0.34, 0.30, 0.24 ), nBig.b ) * ( 0.35 + 3.4 * luma( g.color ) ) * ( 0.75 + 0.5 * nMid.r );
+    // Grass, worn thin in the middle of the parks.
+    float grass = smoothstep( 0.25, 0.6, mask.b + ( nFine.r - 0.5 ) * 0.5 ) * smoothstep( 0.80, 0.60, nMid.g * 0.7 + nBig.r * 0.3 );
+    if ( grass > 0.01 ) {
+      Ground t = softened( groundLayer( 2.0, p.xz * 0.37 ), vec3( 0.16 ), far );
+      t.color = mix( vec3( 0.115, 0.15, 0.045 ), vec3( 0.25, 0.225, 0.095 ), smoothstep( 0.4, 0.68, nMid.r * 0.6 + nBig.g * 0.4 ) ) * ( 0.3 + 4.2 * luma( t.color ) );
+      g = mixGround( g, t, grass );
+    }
+    // Pavement slabs beside the asphalt streets.
+    float asphalt = smoothstep( 0.2, 0.32, mask.a ), aa = max( fwidth( kerb ), 0.02 );
+    if ( kerb < 4.0 ) {
+      float side = ( 1.0 - smoothstep( 1.7, 2.1 + aa, kerb + ( nFine.g - 0.5 ) * 0.4 ) ) * asphalt * ( 1.0 - mask.b * 0.6 );
+      Ground s = groundLayer( 7.0, p.xz * 0.5 );
+      vec2 tile = abs( fract( p.xz / 0.6 ) - 0.5 );
+      s.color = vec3( 0.33, 0.315, 0.285 ) * ( 0.6 + 0.8 * luma( s.color ) / 0.55 ) * ( 1.0 - 0.45 * smoothstep( 0.465, 0.49, max( tile.x, tile.y ) ) * ( 1.0 - far ) ) * ( 0.8 + 0.4 * nMid.b );
+      g = mixGround( g, s, side );
+      // Kerb stones: pale edge, dark gutter.
+      float stone = smoothstep( 0.0, aa, kerb ) * ( 1.0 - smoothstep( 0.22, 0.22 + aa, kerb ) ) * step( 0.55, mask.a );
+      g.color = mix( g.color, vec3( 0.42, 0.41, 0.38 ), stone * 0.7 );
+    }
+    if ( kerb < 0.8 ) {
+      float street = 1.0 - smoothstep( 0.0, max( 0.12, aa ), kerb + ( nFine.r - 0.5 ) * 0.25 );
+      Ground a = groundLayer( 1.0, p.xz * 0.29 );
+      float patched = smoothstep( 0.58, 0.62, nMid.g );
+      a.color = mix( vec3( 0.125, 0.12, 0.114 ), vec3( 0.075, 0.075, 0.077 ), patched ) * ( 0.45 + 5.5 * luma( a.color ) );
+      // Dust collects along the edge.
+      a.color = mix( a.color, vec3( 0.29, 0.24, 0.175 ), 0.04 + 0.42 * smoothstep( -1.1, 0.3, kerb + ( nFine.a - 0.5 ) * 1.6 ) );
+      a.nr.rg = mix( a.nr.rg, vec2( 0.5 ), 0.35 );
+      float line = smoothstep( 0.0, aa, kerb + 0.52 ) * ( 1.0 - smoothstep( 0.0, aa, kerb + 0.38 ) ) * smoothstep( 0.8, 0.95, mask.a );
+      a.color = mix( a.color, vec3( 0.58, 0.57, 0.53 ), line * 0.75 * smoothstep( 0.3, 0.46, nFine.b ) * min( 1.0, 0.14 / aa ) );
+      Ground b = softened( groundLayer( 8.0, p.xz * 0.42 ), vec3( 0.21, 0.13, 0.095 ), far * 0.7 );
+      b.color *= vec3( 0.92, 0.78, 0.68 ) * ( 0.65 + 0.6 * nMid.r );
+      g = mixGround( g, mixGround( b, a, asphalt ), street );
+    }
+    vec2 b = ( g.nr.rg * 2.0 - 1.0 ) * mix( 1.0, 0.3, far );
+    n = normalize( n + vec3( b.x, 0.0, - b.y ) );
+    groundRoughness = clamp( 0.3 + g.nr.b * 0.7, 0.5, 1.0 );
+    float water = smoothstep( 0.35, 0.6, mask.g + ( nFine.g - 0.5 ) * 0.15 );
+    if ( water > 0.0 ) {
+      vec2 flow = vec2( 0.6, 1.0 ) * uTime * 0.02;
+      vec2 r1 = texture2D( uNoise, p.xz * 0.09 + flow ).rg - 0.5, r2 = texture2D( uNoise, p.zx * 0.23 - flow.yx * 1.7 ).ba - 0.5;
+      n = normalize( mix( n, vec3( ( r1 + r2 ).x * 0.16, 1.0, ( r1 + r2 ).y * 0.16 ), water ) );
+      g.color = mix( g.color, vec3( 0.105, 0.10, 0.075 ), water );
+      groundRoughness = mix( groundRoughness, 0.1, water );
+    }
+    diffuseColor.rgb = g.color;
+    groundNormal = n;
+  }
+`;
+
 const canyonSurface = (m) => (m.road < 3.4 ? 'road' : m.water > 0.3 ? 'water' : m.river > 0.4 ? 'gravel' : 'dirt');
 
 /**
@@ -250,5 +320,11 @@ export const LOOKS = {
     key: 'highway', layers: ['forest_leaves_02', 'asphalt_02', 'leafy_grass', 'cliff_side', 'rustic_stone_wall', 'brown_mud_rocks_01'],
     masks: ['forest', 'bank', 'farm'], pars: PARS, albedo: HIGHWAY_ALBEDO, lift: HIGHWAY_LIFT,
     surface: (m) => (m.road < 2.8 ? 'paved' : m.road < 4.4 ? 'gravel' : 'dirt'),
+  },
+  city: {
+    key: 'city', layers: ['forest_leaves_02', 'asphalt_02', 'leafy_grass', 'cliff_side', 'rustic_stone_wall', 'brown_mud_rocks_01', 'red_brick_03', 'plastered_wall', 'brick_pavement_02'],
+    masks: ['water', 'green', 'paving'], pars: PARS, albedo: CITY_ALBEDO,
+    // `road` counts from 8 m inside the street, see scripts/levels/kathmandu.mjs.
+    surface: (m) => (m.water > 0.5 ? 'water' : m.road < 10 && m.paving > 0.25 ? 'paved' : m.road < 8.3 ? 'road' : m.green > 0.4 ? 'dirt' : 'road'),
   },
 };

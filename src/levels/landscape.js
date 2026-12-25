@@ -9,7 +9,7 @@ import { SUNS } from './sun.js';
 
 const BASE = `${import.meta.env.BASE_URL}assets/`;
 
-async function gunzip(level, name) {
+export async function gunzip(level, name) {
   const res = await fetch(`${BASE}${level}/${name}.bin`);
   if (!res.ok) throw new Error(`Could not load ${name} (${res.status})`);
   return new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());

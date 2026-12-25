@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fromFile, fromUrl } from 'geotiff';
 
+export { smoothLine } from '../src/levels/line.js';
+
 export const lerp = (a, b, t) => a + (b - a) * t;
 const demUrl = (lat, lon) => {
   const id = `Copernicus_DSM_COG_10_N${lat}_00_E${String(lon).padStart(3, '0')}_00_DEM`;
@@ -112,10 +114,6 @@ export const clip = (line, limit) => { // longest run inside the square
     else { if (run.length > best.length) best = run; run = []; }
   }
   return best;
-};
-export const smoothLine = (line, passes) => {
-  for (let k = 0; k < passes; k++) line = line.map((p, i) => (i === 0 || i === line.length - 1 ? p : [0, 1].map((c) => (line[i - 1][c] + 2 * p[c] + line[i + 1][c]) / 4)));
-  return line;
 };
 export const smooth1 = (a, sigma) => {
   const r = Math.ceil(sigma * 3);

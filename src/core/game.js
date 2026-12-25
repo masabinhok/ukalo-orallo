@@ -13,8 +13,9 @@ import { Hud } from '../ui/hud.js';
 import { createPracticeLevel } from '../levels/practice.js';
 import { createMustangLevel } from '../levels/mustang.js';
 import { createHighwayLevel } from '../levels/bpHighway.js';
+import { createKathmanduLevel } from '../levels/kathmandu.js';
 
-const LEVELS = { mustang: createMustangLevel, practice: createPracticeLevel, 'bp-highway': createHighwayLevel };
+const LEVELS = { mustang: createMustangLevel, practice: createPracticeLevel, 'bp-highway': createHighwayLevel, kathmandu: createKathmanduLevel };
 
 /** Owns the current level, vehicle and mode, and runs the loop. */
 export class Game {
@@ -129,6 +130,7 @@ export class Game {
   }
 
   respawn({ x, z, yaw }) {
+    this.level.tick?.({ x, z });
     this.vehicle.reset(new THREE.Vector3(x, this.level.terrain.heightAt(x, z), z), yaw);
     this.camera.snap(this.vehicle.position, yaw);
     this.stuck = 0;
@@ -167,6 +169,7 @@ export class Game {
   }
 
   nearestRoad(p) {
+    if (this.level.nearestRoad) return this.level.nearestRoad(p);
     const path = this.level.road ?? this.level.path;
     let best = 0, d = Infinity;
     path.forEach(([x, z], i) => { const q = (x - p.x) ** 2 + (z - p.z) ** 2; if (q < d) { d = q; best = i; } });
@@ -196,6 +199,7 @@ export class Game {
     const waiting = this.race?.state === 'countdown' || this.state !== 'riding';
     const v = this.vehicle;
     v.response = this.settings.steering;
+    this.level.tick?.(v.position);
     v.step(dt, waiting ? this.#waitingInput() : input);
     if (waiting && this.race?.state === 'countdown') v.rev = Math.max(v.rev, input.throttle * 0.6);
     if (this.state === 'riding' && this.race) {

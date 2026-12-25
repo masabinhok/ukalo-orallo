@@ -84,6 +84,21 @@ export class Hud {
     this.#map(p, yaw, race, i);
   }
 
+  /** Every street within reach of the map, as wide as it is. */
+  #streets(c, p) {
+    const r = REACH * 1.1;
+    for (const [style, extra] of [['rgba(12,22,42,.55)', 5], ['rgba(246,248,251,.62)', 0]]) {
+      c.strokeStyle = style;
+      for (const { box, points, half } of this.level.streets.streets) {
+        if (box[0] > p.x + r || box[2] < p.x - r || box[1] > p.z + r || box[3] < p.z - r) continue;
+        c.lineWidth = Math.max(2.4, half * 1.6) + extra;
+        c.beginPath();
+        points.forEach((n, i) => c[i ? 'lineTo' : 'moveTo'](n.x - p.x, n.z - p.z));
+        c.stroke();
+      }
+    }
+  }
+
   /** Heading-up: the road ahead is always at the top, so bends can be read before they arrive. */
   #map(p, yaw, race, at) {
     const c = this.r.map.getContext('2d'), { path, closed } = this.level, n = path.length, s = MAP / 2 / REACH * 1.25;
@@ -93,6 +108,7 @@ export class Hud {
     c.rotate(yaw + Math.PI);
     c.scale(s, s);
     c.lineJoin = c.lineCap = 'round';
+    if (this.level.streets) this.#streets(c, p);
     c.beginPath();
     for (let k = -30, first = true; k <= 90; k++) {
       const i = closed ? (at + k + n) % n : at + k;

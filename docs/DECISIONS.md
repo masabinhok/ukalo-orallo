@@ -33,3 +33,5 @@
 - 2026-12-25 — The game becomes an open world in Kathmandu, at the owner's request. The two riding levels stay in the menu.
 - 2026-12-25 — The first city square is 4 x 4 km, not the whole valley: OpenStreetMap has 65,000 buildings in the centre alone, and a dense square is worth more than a wide empty one.
 - 2026-12-25 — Violence without gore, invented gangs only, and temple grounds are free of fighting, in keeping with the respect rule.
+- 2026-12-25 — House fronts are drawn in one shader (windows with depth, shutters, brick, signs) instead of a modelled kit: 53,000 different houses then cost one material and little memory. Temples are built from boxes and roofs in code.
+- 2026-12-25 — Rivers are crossed on solid causeways instead of bridges, because the ground is one height per point.

@@ -339,6 +339,21 @@ def power_pole(m):
     return p + [lathe((x, 6.95, 0), [(0, 0), (0.04, 0), (0.045, 0.06), (0.02, 0.14), (0, 0.14)], m['Whitewash'], axis='y', steps=8) for x in (-0.65, 0, 0.65)]
 
 
+def build(name, makers, m):
+    """Writes art/<name>.blend for browsing and data/build/<name>.glb for the game."""
+    import bpy
+    os.makedirs(OUT, exist_ok=True)
+    objects = [join(make(m), key) for key, make in makers.items()]
+    for i, o in enumerate(objects):
+        o.location = c.P(((i % 6) * 14, 0, (i // 6) * 14))
+    bpy.ops.wm.save_as_mainfile(filepath=f'{REPO}/art/{name}.blend', compress=True)
+    for o in objects:
+        o.location = (0, 0, 0)
+    c.export(objects, f'{OUT}/{name}.glb')
+    for o in objects:
+        print('PROP', o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), len(o.data.materials))
+
+
 PROPS = {
     'house_a': house_a, 'house_b': house_b, 'house_c': house_c, 'chorten': chorten, 'small_chorten': small_chorten, 'mani_wall': mani_wall,
     'stone_wall': stone_wall, 'flag_pole': flag_pole, 'poplar_a': lambda m: poplar(m, 1, 1500), 'poplar_b': lambda m: poplar(m, 2, 1150), 'shrub': shrub, 'power_pole': power_pole,
@@ -346,17 +361,6 @@ PROPS = {
     'stone_a': lambda m: rocks(m, 0, 1, (0.24, 0.13, 0.19)), 'stone_b': lambda m: rocks(m, 4, 1, (0.17, 0.12, 0.2)),
 }
 
-os.makedirs(OUT, exist_ok=True)
-c.reset()
-m = mats()
-import bpy  # noqa: E402
-objects = [join(make(m), name) for name, make in PROPS.items()]
-for i, o in enumerate(objects):
-    # Lay the props out in rows in the .blend, so it is easy to browse.
-    o.location = c.P(((i % 6) * 14, 0, (i // 6) * 14))
-bpy.ops.wm.save_as_mainfile(filepath=f'{REPO}/art/mustang-props.blend', compress=True)
-for o in objects:
-    o.location = (0, 0, 0)
-c.export(objects, f'{OUT}/mustang-props.glb')
-for o in objects:
-    print('PROP', o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), len(o.data.materials))
+if __name__ == '__main__':
+    c.reset()
+    build('mustang-props', PROPS, mats())

@@ -6,12 +6,14 @@ import { ChaseCamera } from './chaseCamera.js';
 import { VEHICLES } from '../vehicle/tuning.js';
 import { VehicleController } from '../vehicle/controller.js';
 import { VehicleVisual } from '../vehicle/visual.js';
+import { Dust } from '../vehicle/dust.js';
 import { Race } from '../race/race.js';
 import { GateMarkers } from '../race/gates.js';
 import { Hud } from '../ui/hud.js';
 import { createPracticeLevel } from '../levels/practice.js';
+import { createMustangLevel } from '../levels/mustang.js';
 
-const LEVELS = { practice: createPracticeLevel };
+const LEVELS = { mustang: createMustangLevel, practice: createPracticeLevel };
 
 /** Owns the current level, vehicle and mode, and runs the loop. */
 export class Game {
@@ -41,14 +43,16 @@ export class Game {
     this.physics.world.step(); // builds the query structures before the first raycast
     this.gates = new GateMarkers(this.level.env, this.level.terrain, this.level.gates);
     this.gates.show(null);
-    this.engine.scene.add(this.gates.group);
+    this.dust = new Dust(this.level.env, this.engine);
+    this.engine.scene.add(this.gates.group, this.dust.points);
     this.hud.setLevel(this.level);
   }
 
   unload() {
     if (!this.level) return;
     this.#removeVehicle();
-    this.engine.scene.remove(this.gates.group);
+    this.engine.scene.remove(this.gates.group, this.dust.points);
+    this.dust.dispose();
     this.level.dispose();
     this.physics.dispose();
     this.level = null;
@@ -165,6 +169,7 @@ export class Game {
         (x, z) => level.terrain.heightAt(x, z), (from, to) => this.#freePath(from, to));
     }
     visual.setHelmetView?.(camera.mode === 'helmet' && !this.cinematic);
+    if (this.state !== 'paused') this.dust.update(dt, vehicle, visual);
     level.update(dt, engine.camera, vehicle);
     level.env.update(dt);
     const f = this.pose.forward ??= new THREE.Vector3();

@@ -2,7 +2,7 @@ import { VEHICLES } from '../vehicle/tuning.js';
 
 const SHADE = 512; // pixels of the ground picture
 const COLORS = { shop: '#f6f8fb', foe: '#ff8a66', police: '#7fb2ff', care: '#a5e887', goal: '#ffc629' };
-const FIND = [['food', 'Food'], ['arms', 'Weapons'], ['clothes', 'Clothes'], ['paint', 'Workshop'], ['room', 'Room'], ['depot', 'Parcels to deliver'], ['gang', 'Gang corner'], ['hospital', 'Hospital']];
+const FIND = [['food', 'Food'], ['arms', 'Weapons'], ['clothes', 'Clothes'], ['paint', 'Workshop'], ['room', 'Room'], ['depot', 'Parcels to deliver'], ['race', 'Street race'], ['gang', 'Gang corner'], ['hospital', 'Hospital']];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -123,7 +123,7 @@ export class WorldMap {
   /** The closest place of a kind becomes the goal. */
   #find(kind) {
     const { story, position } = this.game.open, { data } = this.game.level;
-    const list = kind === 'depot' ? story.depots : kind === 'gang' ? story.hideouts.filter((h) => h.open !== false) : kind === 'hospital' ? data.hospitals : story.shops.filter((s) => s.id === kind);
+    const list = kind === 'depot' ? story.depots : kind === 'race' ? story.races : kind === 'gang' ? story.hideouts.filter((h) => h.open !== false) : kind === 'hospital' ? data.hospitals : story.shops.filter((s) => s.id === kind);
     const best = [...list].sort((a, b) => far(a, position) - far(b, position))[0];
     if (!best) return;
     this.#route(best);
@@ -228,7 +228,7 @@ export class WorldMap {
       const { story } = open, goal = story.goal, named = (p, text, y = 22) => { if (p && zoom > 0.55 && free(p[0], p[1] + y, text, 16)) words(text, p[0], p[1] + y, 16, '#f6f8fb'); };
       if (goal) { const p = disc(goal, '', COLORS.goal, 10), text = story.mission ? story.mission.title : story.task.split(':')[0]; if (p) { c.font = '700 20px Khand, sans-serif'; later = () => words(text, p[0] + 16 + c.measureText(text).width / 2, p[1] + 1, 20, COLORS.goal, 700); boxes.push([p[0], p[1] - 14, p[0] + 26 + text.length * 9, p[1] + 14]); } }
       if (zoom > 0.55) for (const s of level.data.hospitals) disc(s, '+', COLORS.care, 9);
-      for (const [x, z, letter, kind] of story.signs) named(disc({ x, z }, letter, COLORS[kind], letter ? 11 : 7), letter && (story.shops.find((s) => s.x === x && s.z === z)?.name ?? 'Parcels'));
+      for (const [x, z, letter, kind] of story.signs) named(disc({ x, z }, letter, COLORS[kind], letter ? 11 : 7), letter && ((story.shops.find((s) => s.x === x && s.z === z) ?? story.races.find((s) => s.x === x && s.z === z))?.name ?? 'Parcels'));
       if (story.waypoint) { const [x, y] = at(story.waypoint); c.beginPath(); c.moveTo(x, y); c.lineTo(x - 9, y - 18); c.arc(x, y - 20, 9.5, Math.PI * 0.9, Math.PI * 0.1); c.closePath(); c.fillStyle = COLORS.goal; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#0c162a'; c.stroke(); }
     } else for (const [i, g] of level.gates.entries()) disc(g, String(i || ''), COLORS.shop, 9);
     if (level.data?.districts) for (const d of level.data.districts) { const [x, y] = at(d); if (x > 0 && y > 0 && x < w && y < h && free(x, y, d.name, 22)) words(d.name, x, y, 22, '#c5d0e2', 500); }

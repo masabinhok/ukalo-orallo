@@ -5,7 +5,9 @@ import { Walker } from '../people/walker.js';
 import { FootCamera } from '../people/footCamera.js';
 import { loadModel } from '../core/models.js';
 import { Crowd } from './crowd.js';
-import { Traffic } from './traffic.js';
+import { Traffic, beside } from './traffic.js';
+import { Patrol } from './patrol.js';
+import { VEHICLES } from '../vehicle/tuning.js';
 import { Combat } from './combat.js';
 import { Story } from './story.js';
 import { Crashes } from './crashes.js';
@@ -45,6 +47,7 @@ export class OpenWorld {
     game.engine.scene.add(bodies.group);
     this.onFoot = true;
     this.crashes = new Crashes(this);
+    this.patrol = new Patrol(this);
     this.downed = 0;
   }
 
@@ -114,7 +117,7 @@ export class OpenWorld {
     if (combat.dead) return;
     if (this.transit) { this.transit = null; this.player.act = null; this.walker.collider.setEnabled(true); }
     combat.dead = 3.2; this.why = why;
-    if (!this.onFoot) { const p = game.vehicle.position; this.#stand(p.x + 0.8, p.y + 0.1, p.z, game.vehicleYaw); }
+    if (!this.onFoot) { const { x, z } = this.#door(1); this.#stand(x, game.vehicle.position.y + 0.1, z, game.vehicleYaw); }
     if (why === 'hospital') { this.player.fallen = true; this.player.back = true; } else this.player.act = 'handsup';
     this.player.aiming = this.player.guard = false;
     game.hud.fade(true, why === 'hospital' ? 'You are hurt' : 'Arrested');
@@ -125,7 +128,7 @@ export class OpenWorld {
     const place = (hospital ? data.hospitals : data.police).filter((h) => !combat.quiet(h.x, h.z)).reduce((a, h) => (Math.hypot(h.x - p.x, h.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? h : a));
     const n = this.streets.nearest(place.x, place.z), cost = Math.min(purse.money, Math.round(Math.min(1500, 100 + purse.money * 0.1) / 10) * 10);
     this.downed = 0;
-    combat.dead = 0; combat.health = 100; combat.clearWanted(); combat.lose();
+    combat.dead = 0; combat.health = 100; combat.clearWanted(); combat.lose(); this.patrol.clear();
     Object.assign(this.player, { fallen: false, down: 0, act: null, hurt: 0 });
     game.level.tick(n);
     this.#stand(n.x, game.level.terrain.heightAt(n.x, n.z) + 0.05, n.z, this.camera.yaw);
@@ -172,19 +175,23 @@ export class OpenWorld {
     this.combat.hurt(damage);
   }
 
-  /** Takes a parked bike, or pulls the rider off a moving one. */
+  /** A place beside the seat: 1 left, -1 right; `more` metres away from the vehicle. */
+  #door(s, more = 0.6) { const { vehicle: v, vehicleYaw: a } = this.game, o = s * ((v.t.cabin ? v.t.halfWidth : 0.25) + more); return new THREE.Vector3(v.position.x + Math.cos(a) * o, v.position.y, v.position.z - Math.sin(a) * o); }
+
+  /** Takes a parked vehicle, or pulls the driver out of a moving one. */
   async #take(item) {
     if (this.taking) return;
     this.taking = true;
-    const { game, traffic } = this, id = item.kind.split('_')[0], { x, z } = item.position, { yaw } = item, old = game.vehicle.position, stolen = item.kind.endsWith('_rider');
-    const left = traffic.park(game.vehicleId, old.x, old.z, game.vehicleYaw, this.paint ?? (game.vehicleId === 'scooter' ? [0.045, 0.16, 0.19] : [0.24, 0.016, 0.012]));
+    const { game, traffic } = this, id = item.kind.split('_')[0], { x, z } = item.position, { yaw } = item, old = game.vehicle.position, two = item.size.two, stolen = item.kind.endsWith('_rider') || (!two && !item.empty && item.key === undefined), dent = item.dent;
+    const left = traffic.park(game.vehicleId, old.x, old.z, game.vehicleYaw, this.paint ?? VEHICLES[game.vehicleId].paint);
+    left.empty = true; left.dent = this.crashes.dent;
     if (typeof item.key === 'number') traffic.taken.add(item.key);
     left.hp *= 1 - this.crashes.damage / 100;
     this.paint = item.color;
-    const worn = 100 * (1 - item.hp / 60);
+    const worn = 100 * (1 - item.hp / (two ? 60 : 200)), out = item.size.width / 2 + 0.75;
     traffic.remove(item);
     if (stolen) {
-      const c = this.crowd.add('jacket', x - Math.cos(yaw) * 1.1, z + Math.sin(yaw) * 1.1, { yaw });
+      const c = this.crowd.add(two ? 'jacket' : 'man', x - Math.cos(yaw) * out, z + Math.sin(yaw) * out, { yaw });
       c.from = this.streets.nearest(x, z); c.to = c.from.links[0].to;
       Object.assign(c, { mode: 'flee', timer: 14, fear: { x, z } });
     }
@@ -192,6 +199,7 @@ export class OpenWorld {
     game.visual.setPaint(this.paint);
     game.respawn({ x, z, yaw });
     this.crashes.damage = Math.max(0, worn); game.vehicle.fit = 1;
+    this.crashes.dent = game.vehicle.t.cabin ? dent : null; game.visual.setDent?.(this.crashes.dent);
     this.#mount();
     this.taking = false;
     this.combat.crime(stolen ? 0.6 : 0.3);
@@ -201,7 +209,8 @@ export class OpenWorld {
 
   get canMount() {
     const v = this.game.vehicle.position, p = this.walker.position;
-    return this.onFoot && Math.hypot(v.x - p.x, v.z - p.z) < 2.4 && Math.abs(v.y - p.y) < 1.5;
+    const { t } = this.game.vehicle;
+    return this.onFoot && (t.cabin ? beside(p, v, this.game.vehicleYaw, t.length, t.halfWidth * 2) < 1.3 : Math.hypot(v.x - p.x, v.z - p.z) < 2.4) && Math.abs(v.y - p.y) < 1.5;
   }
 
   action(name) {
@@ -230,7 +239,7 @@ export class OpenWorld {
     player.position.lerpVectors(m.from, m.to, k);
     player.position.y += Math.sin(k * Math.PI) * 0.22;
     player.yaw = m.yaw + wrap(game.vehicleYaw - m.yaw) * Math.min(1, k * 1.6);
-    player.act = (m.on ? k > 0.7 : k < 0.25) ? 'ride' : 'swing';
+    if (game.vehicle.t.cabin) player.speed = m.on ? 1.8 : 1.2; else player.act = (m.on ? k > 0.7 : k < 0.25) ? 'ride' : 'swing';
     if (m.t >= 1) { this.transit = null; player.act = null; m.done(); }
   }
   /** Where the body is while it sits on the bike. */
@@ -243,7 +252,11 @@ export class OpenWorld {
     if (quick || this.game.frozen) { sit(); return; }
     this.walker.collider.setEnabled(false);
     this.game.visual.setRider(false);
-    this.#move(true, this.seat, sit);
+    if (!this.game.vehicle.t.cabin) { this.#move(true, this.seat, sit); return; }
+    // In through the closer door.
+    const p = this.walker.position, [a, b] = [this.#door(1, 0.05), this.#door(-1, 0.05)];
+    this.sound('door', p);
+    this.#move(true, a.distanceTo(p) < b.distanceTo(p) ? a : b, sit);
   }
   #sit() {
     this.game.glide(0.6);
@@ -259,10 +272,13 @@ export class OpenWorld {
     const { vehicle, vehicleYaw: yaw } = this.game;
     if (Math.abs(vehicle.speed) > 3.5) { this.game.hud.toast('Slow down to get off'); return; }
     // To the left, or to the right when a wall stands there.
-    const p = vehicle.position, from = { x: p.x, y: p.y + 1, z: p.z }, at = (s) => ({ x: p.x + Math.cos(yaw) * s, y: p.y + 1, z: p.z - Math.sin(yaw) * s });
+    const p = vehicle.position, from = { x: p.x, y: p.y + 1, z: p.z }, { cabin, halfWidth } = vehicle.t, near = cabin ? halfWidth + 0.55 : 0.85, at = (s) => ({ x: p.x + Math.cos(yaw) * s, y: p.y + 1, z: p.z - Math.sin(yaw) * s });
     const clear = (s) => { const to = at(s), hit = this.game.physics.world.castRay(new RAPIER.Ray(from, { x: to.x - from.x, y: 0, z: to.z - from.z }), 1.4, true, undefined, undefined, this.walker.collider, vehicle.body); return !hit; };
-    const s = clear(0.85) ? 0.85 : clear(-0.85) ? -0.85 : 0, to = at(s), y = this.floorAt(to.x, to.y + (s ? 0 : 0.6), to.z) + 0.05, view = this.game.camera.yaw + (this.game.camera.sway ?? 0);
-    const seat = this.seat, land = () => { this.walker.collider.setEnabled(true); this.#hold(); };
+    const [one, two] = cabin ? [-near, near] : [near, -near], s = clear(one) ? one : clear(two) ? two : 0;
+    if (cabin && !s) { this.game.hud.toast('No room to open the door'); return; }
+    if (cabin) this.sound('door', p);
+    const to = at(s), y = this.floorAt(to.x, to.y + (s ? 0 : 0.6), to.z) + 0.05, view = this.game.camera.yaw + (this.game.camera.sway ?? 0);
+    const seat = cabin ? this.#door(Math.sign(s), 0.05) : this.seat, land = () => { this.walker.collider.setEnabled(true); this.#hold(); };
     this.#stand(to.x, y, to.z, yaw);
     this.camera.yaw = view;
     if (this.game.frozen) return;
@@ -296,10 +312,11 @@ export class OpenWorld {
       walker.step(dt, this.move, { jump: input.drift && !this.crouched, face: combat.facing ? camera.yaw : null, turn: combat.facing ? 22 : 12 });
       if (combat.dead) player.aiming = false;
     }
-    this.bike = this.onFoot && !this.canMount ? this.traffic.bikeNear(walker.position) : null;
+    this.bike = this.onFoot && !this.canMount ? this.traffic.rideNear(walker.position) : null;
     if (this.game.honking) this.#honk(dt); else this.honkTimer = 0;
     this.traffic.fleet.remember();
     this.traffic.step(dt);
+    this.patrol.step(dt);
     this.crashes.step(dt);
     this.crowd.step(dt);
     combat.step(dt);
@@ -340,9 +357,10 @@ export class OpenWorld {
   #collisions() {
     const v = this.game.vehicle, speed = Math.abs(v.speed);
     if (this.onFoot || this.combat.isQuiet) return;
-    if (speed < 4) { if (speed > 0.8) this.crowd.makeWay(v.position, this.game.vehicleYaw, 1.9); return; }
-    this.crowd.near(v.position.x, v.position.z, 0.95, (c) => {
-      if (c.mode === 'down') return;
+    const { cabin, length = 1.9, halfWidth } = v.t;
+    if (speed < 4) { if (speed > 0.8) this.crowd.makeWay(v.position, this.game.vehicleYaw, length / 2 + 0.95); return; }
+    this.crowd.near(v.position.x, v.position.z, cabin ? length / 2 + 0.8 : 0.95, (c) => {
+      if (c.mode === 'down' || (cabin && beside(c.person.position, v.position, this.game.vehicleYaw, length, halfWidth * 2) > 0.3)) return;
       this.combat.hit(c, speed * 9, v.position, null);
       this.sound('fall', v.position);
     });
@@ -369,8 +387,8 @@ export class OpenWorld {
     if (this.combat.zoom || this.combat.dead) return null;
     if (this.story.hint) return this.story.hint;
     if (this.downed > 0 || this.transit) return null;
-    if (this.canMount) return ['use', `Ride your ${this.game.vehicleId}`];
-    return this.bike ? ['use', `Take the ${this.bike.kind.split('_')[0]}`] : null;
+    if (this.canMount) return ['use', `${this.game.vehicle.t.cabin ? 'Drive' : 'Ride'} your ${VEHICLES[this.game.vehicleId].label.toLowerCase()}`];
+    return this.bike ? ['use', `Take the ${VEHICLES[this.bike.kind.split('_')[0]].label.toLowerCase()}`] : null;
   }
 
   dispose() {

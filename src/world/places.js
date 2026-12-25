@@ -17,6 +17,13 @@ export const SHOPS = [
 /** Where parcels wait to be delivered, again and again. */
 export const DEPOTS = [[-820, -560], [300, -1250], [1100, 300], [-300, 1250], [-1400, 500]];
 
+/** Street races: the course runs through these points; `pace` is the speed of the others on a straight, m/s. */
+export const RACES = [
+  { id: 'lakes', name: 'Old town sprint', kind: 'bike', entry: 200, pace: 18, via: [[-1000, -700], [-560, -900], [-200, -700], [-690, -200]] },
+  { id: 'river', name: 'River run', kind: 'bike', entry: 500, pace: 21, via: [[-400, 660], [300, 900], [900, 540], [420, 240], [-120, 260]] },
+  { id: 'wide', name: 'Four wheels', kind: 'car', entry: 800, pace: 21, via: [[640, -300], [900, -1000], [190, -980], [-120, -260], [500, -100]] },
+];
+
 /** Corners held by the gang. They come back some time after they were driven off. */
 export const HIDEOUTS = [[-1480, -1250], [-120, -260], [760, -760], [1350, 900], [-900, 950], [350, 1500]];
 

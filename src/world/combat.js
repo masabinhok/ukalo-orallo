@@ -137,6 +137,7 @@ export class Combat {
 
   hurt(amount, from) {
     if (this.dead || this.world.safe) return;
+    if (!this.world.onFoot && this.world.game.vehicle.t.cabin && from) amount *= 0.55; // sheet metal
     this.health = Math.max(0, this.health - amount); this.calm = 0;
     const { player, camera } = this.world;
     player.hurt = Math.min(1, player.hurt + 0.5);
@@ -233,7 +234,7 @@ export class Combat {
     const { world } = this, level = this.wanted;
     if (!level) { this.heat = Math.max(0, this.heat - dt * 0.012); return; }
     const p = world.position, list = this.fighters.filter((c) => c.role === 'police');
-    if (list.some((c) => c.sees)) { this.unseen = 0; this.known = { x: p.x, z: p.z }; }
+    if (list.some((c) => c.sees) || world.patrol.sees) { this.unseen = 0; this.known = { x: p.x, z: p.z }; }
     else if ((this.unseen += dt) > 8 + level * 3) { this.heat = level - 1 + 0.4; this.unseen = 6; if (level === 1) { this.clearWanted(); world.game.hud.toast('The police have lost you'); return; } }
     for (const c of list) if (flat(c.person.position, p) > 135) world.crowd.remove(c);
     if ((this.spawnTimer -= dt) > 0 || list.length >= POLICE[level]) return;
@@ -265,6 +266,8 @@ export class Combat {
     if (c.brawler && (d > 40 || this.dead)) { this.#release(c); return; }
     if (this.dead) { b.aiming = b.guard = false; b.speed *= 0.9; return; }
     let goal = null, pace = 3.6, crouch = 0;
+    if (c.flank && this.#flank(c, p, d, dt)) { goal = c.flank.path[0]; pace = 4.7; }
+    else
     if (!gun) {
       // Bare hands: run up and swing.
       b.aiming = false; b.guard = d < 4;
@@ -311,6 +314,38 @@ export class Combat {
     return c.path[0] ?? (flat(target, b) > 2 ? target : null);
   }
 
+  /**
+   * Every few seconds one of a group leaves the firing line and comes through the side streets from
+   * beside or behind the player, while the others keep shooting.
+   */
+  #tactics(dt) {
+    if ((this.tactic = (this.tactic ?? 3) - dt) > 0) return;
+    this.tactic = 2.5 + Math.random() * 2;
+    const { world } = this, p = world.position, { streets } = world, group = this.fighters.filter((c) => c.awake && c.person.weapon && flat(c.person.position, p) < 60 && !(c.role === 'police' && this.wanted < 2));
+    if (this.dead || group.length < 2 || group.filter((c) => c.flank).length >= Math.floor(group.length / 2)) return;
+    // Whoever is not in a duel right now goes.
+    const c = group.filter((o) => !o.flank && !o.boss && flat(o.person.position, p) > 9).sort((a, b) => (a.seen ?? 0) - (b.seen ?? 0))[0];
+    if (!c) return;
+    const b = c.person.position, front = Math.atan2(b.x - p.x, b.z - p.z), side = Math.random() < 0.5 ? 1 : -1;
+    for (const turn of [1.9, -1.9, 2.7, -1.3, 1.3]) {
+      const a = front + turn * side, r = 11, to = streets.around(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r, 9).filter((n) => flat(n, p) > 6 && !this.quiet(n.x, n.z)).sort((m, n) => flat(m, { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r }) - flat(n, { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r }))[0], from = streets.nearest(b.x, b.z);
+      if (!to || !from) continue;
+      // The open ground in front of the player costs more than a way around the block.
+      const path = streets.route(from, to, (n) => { const d = flat(n, p), k = Math.cos(Math.atan2(n.x - p.x, n.z - p.z) - front); return d < 9 ? 6 : k > 0.75 ? 3 : 1; });
+      if (!path || path.length < 3 || path.length > 45) continue;
+      path.shift(); c.flank = { path, left: 14 }; c.spot = null;
+      return;
+    }
+  }
+  /** On the way around; false when there or when it makes no sense any more. */
+  #flank(c, p, d, dt) {
+    const f = c.flank, b = c.person;
+    while (f.path.length && flat(f.path[0], b.position) < 1.4) f.path.shift();
+    if ((f.left -= dt) < 0 || !f.path.length || flat(f.path.at(-1), p) > 26 || (c.sees && d < 7)) { c.flank = null; c.busy = 0; c.seen = Math.max(c.seen ?? 0, 0.6); return false; }
+    b.aiming = false;
+    return true;
+  }
+
   /** Looks for a place close by that the player cannot see, otherwise steps aside. */
   #cover(c, p) {
     const b = c.person.position, start = Math.random() * 6.28;
@@ -351,6 +386,7 @@ export class Combat {
     this.lastFall = Math.max(0, (this.lastFall ?? 0) - dt);
     this.lastHit = Math.max(0, (this.lastHit ?? 0) - dt);
     this.#police(dt);
+    this.#tactics(dt);
     for (const c of this.fighters) this.#fight(c, dt);
     if (world.onFoot && !this.dead) world.crowd.near(p.x, p.z, 1.6, (c) => { if (c.mode === 'down' && c.loot) this.#collect(c); });
   }

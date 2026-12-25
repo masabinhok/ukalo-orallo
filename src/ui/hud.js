@@ -118,6 +118,7 @@ export class Hud {
       if (race.state === 'countdown') center = String(Math.ceil(race.countdown));
       else if (race.state === 'running' && race.time < 0.9) center = 'Go';
     }
+    else if (open?.story.race) { const { count, time } = open.story.race; center = count > 0 ? String(Math.ceil(count)) : time < 0.9 ? 'Go' : ''; }
     if (this.cache.center !== center) { this.#text('center', center); r.center.classList.remove('pop'); void r.center.offsetWidth; r.center.classList.add('pop'); }
     // The drawings do not need every frame.
     if (this.count++ % 2) return;

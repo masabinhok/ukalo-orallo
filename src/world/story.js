@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { CONTACTS, SHOPS, DEPOTS, HIDEOUTS, STORY, CLOTHES, PAINTS } from './places.js';
+import { CONTACTS, SHOPS, DEPOTS, HIDEOUTS, RACES, STORY, CLOTHES, PAINTS } from './places.js';
+import { StreetRace, PLACE } from './streetRace.js';
 import { WEAPONS } from './combat.js';
 import { VEHICLES } from '../vehicle/tuning.js';
 
@@ -16,6 +17,7 @@ export class Story {
     this.contacts = Object.fromEntries(Object.entries(CONTACTS).map(([id, c]) => [id, { ...c, id, ...this.#corner(c.x, c.z) }]));
     this.shops = SHOPS.map((s) => ({ ...s, ...this.#corner(s.x, s.z) }));
     this.depots = DEPOTS.map(([x, z]) => this.#corner(x, z));
+    this.races = RACES.map((r) => { const n = world.streets.nearest(...r.via[0], (q) => q.street.half > 2.6 && q.links.length > 1); return { ...r, x: n.x, z: n.z }; });
     this.hideouts = HIDEOUTS.map(([x, z], i) => ({ i, ...this.#corner(x, z), people: null }));
     this.say = null; this.guide = null; this.waypoint = null; this.timer = 0;
     // One soft shaft of light per marked place.
@@ -53,6 +55,7 @@ export class Story {
     this.step_ = s;
     if (s.heat) { const { combat } = this.world; combat.heat = Math.max(combat.heat, s.heat + 0.5); combat.unseen = 0; combat.known = { ...this.world.position }; combat.spawnTimer = 1; }
     if (s.say) { this.#talk(...s.say); return; }
+    if (s.race) { this.race = new StreetRace(this.world, s.race); this.guide = null; return; }
     if (s.go) { this.target = typeof s.go === 'string' ? this.contacts[s.go] : s.go.x !== undefined ? s.go : this.#corner(...s.go); this.left = s.time ?? null; }
     if (s.fight) { this.wave = 0; this.target = s.here ? { x: this.world.position.x, z: this.world.position.z } : this.#corner(...s.at); }
     if (s.chase) { this.target = this.#corner(...s.at); }
@@ -63,6 +66,7 @@ export class Story {
   #finish() {
     const { world, purse } = this, m = this.active;
     this.active = null; this.target = null;
+    if (m.race) { this.#raced(m); return; }
     if (m.job) purse.jobs++; else purse.story++;
     if (m.gift) world.combat.give(...m.gift);
     world.earn(m.pay);
@@ -74,9 +78,30 @@ export class Story {
     if (!this.active) return;
     for (const c of this.foes ?? []) if (c.mode !== 'down') this.world.crowd.remove(c);
     if (this.runner) this.world.traffic.remove(this.runner);
-    const { job } = this.active;
+    const { job, race } = this.active;
+    this.race?.end();
+    if (race) { Object.assign(this, { active: null, race: null, guide: null }); this.world.game.hud.banner('Race over', why); return; }
     Object.assign(this, { active: null, target: null, foes: null, runner: null, say: null, left: null });
     this.world.game.hud.banner(job ? 'Delivery failed' : 'Mission failed', why);
+  }
+
+  #enter(r) {
+    const { world, purse } = this;
+    if (world.combat.wanted) { world.game.hud.toast('Lose the police first'); return; }
+    if (!StreetRace.fits(r.kind, world.game.vehicleId)) { world.game.hud.toast(r.kind === 'car' ? 'This race is for cars' : 'This race is for motorbikes and scooters'); return; }
+    if (purse.money < r.entry) { world.game.hud.toast(`The entry is Rs ${r.entry}`); return; }
+    world.earn(-r.entry);
+    this.begin({ race: r, title: r.name, steps: [{ race: r }] });
+  }
+  #raced({ race: r }) {
+    const { race, world, purse } = this, { place, time } = race, prize = place === 1 ? r.entry * 4 : place === 2 ? Math.round(r.entry * 1.5) : 0;
+    race.end(); this.race = null; this.guide = null;
+    purse.races ??= {};
+    const best = purse.races[r.id], record = place === 1 && (!best || time < best);
+    if (record) purse.races[r.id] = Math.round(time * 100) / 100;
+    world.earn(prize);
+    world.game.emit('race', 'finish');
+    world.game.hud.banner(place === 1 ? 'You won the race' : `${PLACE[place]} place`, prize ? `Rs ${prize.toLocaleString('en-IN')}${record && best ? ', your best time' : ''}` : 'No prize this time');
   }
 
   /** Puts a group on the street around a place. */
@@ -98,6 +123,7 @@ export class Story {
   #run(dt) {
     const { world } = this, s = this.step_, p = world.position;
     if (this.left != null && (this.left -= dt) <= 0) { this.fail('Too late'); return; }
+    if (s.race) { const end = this.race.step(dt); if (end === 'won' || end === 'lost') this.#advance(); else if (end) this.fail(end); return; }
     if (s.say) { if (!this.say) this.#advance(); return; }
     if (s.go) { if (flat(p, this.target) < 4.5 && Math.abs(world.speed) < 9) this.#advance(); return; }
     if (s.lose) { if (!world.combat.wanted) this.#advance(); return; }
@@ -150,7 +176,7 @@ export class Story {
     if (id === 'arms') for (const [n, gun, rounds, price] of [['pistol', 900, 36, 150], ['shotgun', 2600, 18, 220], ['rifle', 6000, 60, 320]]) add(`arm:${n}:${rounds}`, have(n) ? `${rounds} rounds for the ${WEAPONS[n].name.toLowerCase()}` : WEAPONS[n].name, have(n) ? price : gun, have(n) ? `You have ${have(n).mag + have(n).rounds}` : `With ${rounds} rounds`, have(n) && have(n).rounds >= WEAPONS[n].mag * 12);
     if (id === 'clothes') CLOTHES.forEach(([label, price], i) => { const own = !price || purse.wardrobe?.includes(i); add(`wear:${i}`, label, own ? 0 : price, purse.clothes === i || (!i && !purse.clothes) ? 'You wear this' : own ? 'Yours' : '', (purse.clothes ?? 0) === i); });
     if (id === 'paint') { const d = Math.round(world.crashes.damage); add('fix', `Repair the ${VEHICLES[game.vehicleId].label.toLowerCase()}`, Math.ceil(d * 0.6) * 10, d ? `${d} % damaged` : 'Nothing is broken', !d); }
-    if (id === 'paint') PAINTS.forEach(([label], i) => add(`paint:${i}`, label, 200, `For your ${game.vehicleId}`));
+    if (id === 'paint') PAINTS.forEach(([label], i) => add(`paint:${i}`, label, 200, `For your ${VEHICLES[game.vehicleId].label.toLowerCase()}`));
     if (id === 'room') { if (purse.room) { add('sleep:7', 'Sleep until morning', 0, 'Restores your health'); add('sleep:19', 'Sleep until evening', 0, 'Restores your health'); } else add('room', 'Rent the room for good', ROOM, 'You start here from now on, and can sleep'); }
     return { title: name, items, money: purse.money };
   }
@@ -177,12 +203,14 @@ export class Story {
   get hint() {
     const c = this.close;
     if (!c) return null;
+    if (c.race) return ['use', `${c.race.name}: entry Rs ${c.race.entry}, first prize Rs ${(c.race.entry * 4).toLocaleString('en-IN')}`];
     return ['use', c.shop ? c.shop.name : c.depot ? 'Take a parcel' : `Talk to ${c.contact.name}`];
   }
   use() {
     const c = this.close;
     if (!c) return false;
     if (c.shop) { if (this.world.combat.wanted) this.world.game.hud.toast('Lose the police first'); else { this.shop = c.shop; this.world.game.openShop(this.goods(c.shop)); } }
+    else if (c.race) this.#enter(c.race);
     else if (c.depot) this.#delivery(c.depot);
     else this.begin(this.next);
     return true;
@@ -193,6 +221,7 @@ export class Story {
     if (this.say && (this.say.left -= dt) <= 0) this.say = null;
     if (this.active) this.#run(dt);
     this.close = null;
+    if (!world.onFoot && !this.active && Math.abs(world.speed) < 3) { const race = this.races.find((r) => flat(p, r) < 5.5); if (race) this.close = { race }; }
     if (world.onFoot && !world.combat.dead) {
       const at = (q, r = 2.3) => flat(p, q) < r;
       const shop = this.shops.find((s) => at(s)), giver = !this.active && this.next && this.contacts[this.next.from], depot = !this.active && this.depots.find((d) => at(d));
@@ -212,7 +241,7 @@ export class Story {
   }
 
   /** Where the story goes on. */
-  get goal() { return this.target ?? (!this.active && this.next ? this.contacts[this.next.from] : null); }
+  get goal() { return this.race?.goal ?? this.target ?? (!this.active && this.next ? this.contacts[this.next.from] : null); }
 
   /** A place picked on the map; it comes before the story until the player gets there. */
   setWaypoint(p) { this.waypoint = p && { x: p.x, z: p.z }; this.guide = null; this.wait = 0; this.#guide(this.world.position); }
@@ -220,6 +249,7 @@ export class Story {
   /** The way along the streets to what matters now. */
   #guide(p) {
     if (this.waypoint && flat(this.waypoint, p) < 14) { this.waypoint = null; this.guide = null; this.wait = 0; this.world.game.hud.toast('You have arrived'); }
+    if (this.race) { this.guide = { goal: this.race.goal, path: this.race.path }; return; }
     const goal = this.waypoint ?? this.goal;
     if (!goal || flat(goal, p) < 7) { this.guide = goal ? { goal, path: [] } : null; return; }
     const g = this.guide, off = !g?.path.length || Math.min(...g.path.slice(0, 40).map((n) => flat(n, p))) > 22 || flat(g.end, goal) > 30;
@@ -238,24 +268,27 @@ export class Story {
   /** What the display shows: task, clock and speech. */
   get task() {
     if (!this.active) return this.next ? `See ${this.contacts[this.next.from].name}: ${this.next.title}` : '';
+    if (this.race) return this.race.text;
     const s = this.step_, up = this.foes?.filter((c) => c.mode !== 'down').length;
     return s.say ? this.active.title : `${s.text}${up ? `, ${up} left` : ''}`;
   }
   /** Signs on the map: [x, z, letter, kind]. */
   get signs() {
     const out = this.shops.map((s) => [s.x, s.z, s.sign, 'shop']);
-    if (!this.active) { for (const d of this.depots) out.push([d.x, d.z, 'D', 'shop']); for (const h of this.hideouts) if (h.open) out.push([h.x, h.z, '', 'foe']); }
+    if (!this.active) { for (const d of this.depots) out.push([d.x, d.z, 'D', 'shop']); for (const r of this.races) out.push([r.x, r.z, 'F', 'shop']); for (const h of this.hideouts) if (h.open) out.push([h.x, h.z, '', 'foe']); }
     for (const c of this.world.combat.fighters) if (c.awake) out.push([c.person.position.x, c.person.position.z, '', c.role === 'police' ? 'police' : 'foe']);
+    for (const v of this.race?.riders ?? this.world.patrol.cars) out.push([v.position.x, v.position.z, '', this.race ? 'foe' : 'police']);
     return out;
   }
 
   frame() {
     const p = this.world.position, { terrain } = this.world.game.level, mesh = this.shafts;
     let n = 0;
-    const put = (q, r, g, b, h) => { const d = flat(q, p); if (n < 24 && d < 260) { const k = 0.12 + 0.5 * Math.min(1, Math.max(0, (d - 3) / 12)); r *= k; g *= k; b *= k; mesh.setMatrixAt(n, this.m.makeScale(1, h, 1).setPosition(q.x, terrain.heightAt(q.x, q.z), q.z)); mesh.instanceColor.setXYZ(n++, r, g, b); } };
-    if (this.goal && !this.foes && !this.runner) put(this.goal, 1.1, 0.62, 0.05, 9);
+    const put = (q, r, g, b, h, w = 1) => { const d = flat(q, p); if (n < 24 && d < 260) { const k = 0.12 + 0.5 * Math.min(1, Math.max(0, (d - 3) / 12)); r *= k; g *= k; b *= k; mesh.setMatrixAt(n, this.m.makeScale(w, h, w).setPosition(q.x, terrain.heightAt(q.x, q.z), q.z)); mesh.instanceColor.setXYZ(n++, r, g, b); } };
+    if (this.goal && !this.foes && !this.runner) put(this.goal, 1.1, 0.62, 0.05, 9, this.race ? 4.5 : 1);
     if (this.waypoint) put(this.waypoint, 1.1, 0.62, 0.05, 9);
     for (const s of this.shops) if (flat(s, p) < 90) put(s, 0.3, 0.42, 0.6, 2.6);
+    if (!this.active) for (const s of this.races) if (flat(s, p) < 120) put(s, 0.3, 0.42, 0.6, 3.5, 3);
     if (!this.active) for (const s of this.depots) if (flat(s, p) < 90) put(s, 0.3, 0.42, 0.6, 2.6);
     mesh.count = n;
     mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;

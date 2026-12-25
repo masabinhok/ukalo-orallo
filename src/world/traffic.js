@@ -4,8 +4,13 @@ import { hash2 } from '../levels/fields.js';
 import { Fleet, FLEET } from './fleet.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const PAINTS = { motorbike: [[0.24, 0.016, 0.012], [0.02, 0.02, 0.024], [0.02, 0.06, 0.2], [0.3, 0.3, 0.3]], scooter: [[0.045, 0.16, 0.19], [0.5, 0.48, 0.44], [0.3, 0.03, 0.05], [0.3, 0.2, 0.03]], taxi: [[0.62, 0.61, 0.58]], micro: [[0.6, 0.6, 0.56], [0.12, 0.3, 0.2], [0.55, 0.42, 0.3]], truck: [[0.5, 0.13, 0.03], [0.06, 0.16, 0.36], [0.06, 0.25, 0.12]] };
-const MIX = ['motorbike_rider', 'motorbike_rider', 'scooter_rider', 'scooter_rider', 'scooter_rider', 'taxi', 'taxi', 'micro', 'truck'];
+const PAINTS = { motorbike: [[0.24, 0.016, 0.012], [0.02, 0.02, 0.024], [0.02, 0.06, 0.2], [0.3, 0.3, 0.3]], scooter: [[0.045, 0.16, 0.19], [0.5, 0.48, 0.44], [0.3, 0.03, 0.05], [0.3, 0.2, 0.03]], taxi: [[0.62, 0.61, 0.58]], micro: [[0.6, 0.6, 0.56], [0.12, 0.3, 0.2], [0.55, 0.42, 0.3]], truck: [[0.5, 0.13, 0.03], [0.06, 0.16, 0.36], [0.06, 0.25, 0.12]], jeep: [[0.1, 0.13, 0.07], [0.42, 0.36, 0.24], [0.02, 0.02, 0.024], [0.3, 0.03, 0.02]] };
+const MIX = ['motorbike_rider', 'motorbike_rider', 'scooter_rider', 'scooter_rider', 'scooter_rider', 'taxi', 'taxi', 'micro', 'truck', 'jeep'];
+/** How far somebody stands from the side of a vehicle. */
+export function beside(p, at, yaw, length, width) {
+  const dx = p.x - at.x, dz = p.z - at.z, s = Math.sin(yaw), c = Math.cos(yaw);
+  return Math.hypot(Math.max(0, Math.abs(dx * s + dz * c) - length / 2), Math.max(0, Math.abs(dx * c - dz * s) - width / 2));
+}
 const paintOf = (kind, r) => { const p = PAINTS[kind.split('_')[0]]; return p[Math.floor(r * p.length)]; };
 
 /** Vehicles that drive through the streets on the left, and bikes parked along them. */
@@ -22,6 +27,7 @@ export class Traffic {
     this.parked = new Map(); // by the point of the street where they stand
     this.taken = new Set();
     this.timer = 0;
+    this.calm = 1; // less traffic while a race is on
   }
 
   add(kind, x, z, yaw, color, fixed) {
@@ -43,12 +49,12 @@ export class Traffic {
   park(kind, x, z, yaw, color) {
     const item = this.add(kind, x, z, yaw, color, true);
     item.key = `left${(this.serial = (this.serial ?? 0) + 1)}`;
-    item.lean = 0.12;
+    item.lean = item.size.two ? 0.12 : 0;
     this.parked.set(item.key, item);
     return item;
   }
 
-  open(node, kind) { const { half, paving, kind: road } = node.street; return paving > 0 && road !== 'service' && half > (FLEET[kind].two ? 1.5 : kind === 'taxi' ? 2.3 : 3.2); }
+  open(node, kind) { const { half, paving, kind: road } = node.street; return paving > 0 && road !== 'service' && half > (FLEET[kind].two ? 1.5 : kind === 'taxi' ? 2.3 : kind === 'micro' || kind === 'truck' ? 3.2 : 2.6); }
 
   /** The next point of the way: mostly straight on, sometimes a turn, never back if it can be helped. */
   #next(v, from, to) {
@@ -113,11 +119,12 @@ export class Traffic {
       if (this.parked.has(n.id) || this.taken.has(n.id) || this.parked.size > 34 || n.street.half < 1.9 || n.street.kind === 'trunk' || hash2(n.id, 7, 3) > 0.085) continue;
       const m = n.links.find((l) => l.to.street === n.street)?.to;
       if (!m || Math.hypot(n.x - x, n.z - z) < 4) continue;
-      const h = Math.atan2(m.x - n.x, m.z - n.z), side = hash2(n.id, 1, 3) > 0.5 ? 1 : -1, o = (n.street.half + (n.street.half > 3 ? 0.35 : -0.35)) * side;
-      const kind = hash2(n.id, 2, 3) > 0.45 ? 'scooter' : 'motorbike', px = n.x + Math.cos(h) * o, pz = n.z - Math.sin(h) * o;
+      const car = n.street.half > 3.3 && hash2(n.id, 6, 3) < 0.4, h = Math.atan2(m.x - n.x, m.z - n.z), side = hash2(n.id, 1, 3) > 0.5 ? 1 : -1, o = (n.street.half + (car ? 0.6 : n.street.half > 3 ? 0.35 : -0.35)) * side;
+      const r = hash2(n.id, 2, 3), kind = car ? (r > 0.55 ? 'taxi' : r > 0.25 ? 'jeep' : 'micro') : r > 0.45 ? 'scooter' : 'motorbike', px = n.x + Math.cos(h) * o, pz = n.z - Math.sin(h) * o;
       if (this.terrain.maskAt(px, pz).road < 6.9) continue; // would stand in a side street
-      const item = this.add(kind, px, pz, h + (hash2(n.id, 4, 3) - 0.5) * 0.5 + side * 0.5, paintOf(kind, hash2(n.id, 5, 3)), true);
-      item.key = n.id; item.lean = 0.12;
+      if (car) { const e = (x, k) => ({ x: x.x + Math.cos(h) * k, y: this.terrain.heightAt(x.x, x.z) + 1, z: x.z - Math.sin(h) * k }), reach = o + side * 1.5; if (this.world.free(e(n, 0), e(n, reach)) < 1 || this.world.free(e(m, 0), e(m, reach)) < 1) continue; } // a house stands there
+      const item = this.add(kind, px, pz, h + (car ? (side > 0 ? 0 : Math.PI) : (hash2(n.id, 4, 3) - 0.5) * 0.5 + side * 0.5), paintOf(kind, hash2(n.id, 5, 3)), true);
+      item.key = n.id; item.lean = car ? 0 : 0.12;
       this.parked.set(n.id, item);
     }
     for (const item of [...this.parked.values()]) if (Math.hypot(item.position.x - x, item.position.z - z) > 150) this.remove(item);
@@ -129,11 +136,12 @@ export class Traffic {
     if ((this.timer -= dt) <= 0) {
       this.timer = 0.4;
       this.#parkedAround();
-      for (const v of [...this.moving]) { if (v.runner) continue; const d = Math.hypot(v.position.x - p.x, v.position.z - p.z); if (d > 230 || (d > 60 && v.wait > 9 && !this.world.visible(v.position.x, v.position.z, 150))) this.remove(v); }
-      for (let i = first ? this.count : 2; i-- > 0 && this.moving.length < this.count;) this.#spawn(first);
+      for (const v of [...this.moving]) { if (v.runner || v.racer || v.cop) continue; const d = Math.hypot(v.position.x - p.x, v.position.z - p.z); if (d > 230 || (d > 60 && v.wait > 9 && !this.world.visible(v.position.x, v.position.z, 150))) this.remove(v); }
+      for (let i = first ? this.count : 2; i-- > 0 && this.moving.length < this.count * this.calm;) this.#spawn(first);
     }
     const danger = this.world.danger;
     for (const v of this.moving) {
+      if (v.racer || v.cop) continue; // they follow a course, see routes.js
       const aim = this.#lane(v, v.to), dx = aim.x - v.position.x, dz = aim.z - v.position.z, left = Math.hypot(dx, dz);
       if (left < 2.2 + v.speed * 0.25 || Math.abs(wrap(Math.atan2(dx, dz) - v.yaw)) > 1.9 && left < 8) { const n = this.#next(v, v.from, v.to); v.from = v.to; v.to = n; }
       const bend = wrap(Math.atan2(dx, dz) - v.yaw), fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
@@ -153,7 +161,7 @@ export class Traffic {
       if (pushing) v.push -= dt; else for (const o of this.moving) if (o !== v && Math.cos(o.yaw - v.yaw) > -0.4) mind(o.position.x, o.position.z, o.size.width / 2 + 0.1, o.size.length / 2, 'traffic');
       if (!pushing) for (const o of this.world.crashes.loose) mind(o.position.x, o.position.z, o.size.width / 2 + 0.2, o.size.length / 2, 'wreck');
       mind(p.x, p.z, 0.55, 0.3, 'player');
-      if (!this.world.onFoot || this.world.game.vehicle) mind(this.world.game.vehicle.position.x, this.world.game.vehicle.position.z, 0.45, 0.8, 'bike');
+      if (!this.world.onFoot || this.world.game.vehicle) { const { position: q, t } = this.world.game.vehicle; mind(q.x, q.z, t.halfWidth + 0.2, (t.length ?? 1.6) / 2, 'bike'); }
       this.world.crowd?.near(v.position.x + fx * 4, v.position.z + fz * 4, 5, (c) => { if (c.mode !== 'down') mind(c.person.position.x, c.person.position.z, 0.12, 0, 'person'); });
       v.speed += THREE.MathUtils.clamp(want - v.speed, -9 * dt, 2.6 * dt);
       v.wait = v.speed < 0.4 ? v.wait + dt : 0;
@@ -162,22 +170,43 @@ export class Traffic {
       if (v.wait > 4 + (v.to.id % 5)) { v.push = 2.5; v.wait = 0; }
       if (v.speed > 2) v.honked = false;
       const turn = THREE.MathUtils.clamp(bend * 2.6, -1.9, 1.9) * Math.min(1, v.speed / 1.6);
-      v.yaw += turn * dt;
-      v.position.x += Math.sin(v.yaw) * v.speed * dt;
-      v.position.z += Math.cos(v.yaw) * v.speed * dt;
-      const e = v.size.length * 0.36, a = this.terrain.heightAt(v.position.x + fx * e, v.position.z + fz * e), b = this.terrain.heightAt(v.position.x - fx * e, v.position.z - fz * e);
-      v.position.y = (a + b) / 2;
-      v.pitch = -Math.atan2(a - b, 2 * e);
-      v.lean += ((v.size.two ? turn * v.speed * 0.075 : -turn * v.speed * 0.006) - v.lean) * Math.min(1, 6 * dt);
-      v.body.setNextKinematicTranslation(v.position);
-      v.body.setNextKinematicRotation({ x: 0, y: Math.sin(v.yaw / 2), z: 0, w: Math.cos(v.yaw / 2) });
+      this.pose(v, turn, dt);
     }
   }
 
-  /** The closest two-wheeler that can be taken from here. */
-  bikeNear(p) {
-    let best = null, d = 2.3;
-    for (const v of this.fleet.items) { const q = Math.hypot(v.position.x - p.x, v.position.z - p.z); if (v.size.two && !v.runner && q < d && v.speed < 5) { d = q; best = v; } }
+  /** One step forward on the ground, turning at `turn` radians per second. */
+  pose(v, turn, dt) {
+    v.yaw += turn * dt;
+    const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), e = v.size.length * 0.36;
+    v.position.x += fx * v.speed * dt; v.position.z += fz * v.speed * dt;
+    const a = this.terrain.heightAt(v.position.x + fx * e, v.position.z + fz * e), b = this.terrain.heightAt(v.position.x - fx * e, v.position.z - fz * e);
+    v.position.y = (a + b) / 2;
+    v.pitch = -Math.atan2(a - b, 2 * e);
+    v.lean += (THREE.MathUtils.clamp(v.size.two ? turn * v.speed * 0.075 : -turn * v.speed * 0.006, -0.75, 0.75) - v.lean) * Math.min(1, 6 * dt);
+    v.body.setNextKinematicTranslation(v.position);
+    v.body.setNextKinematicRotation({ x: 0, y: Math.sin(v.yaw / 2), z: 0, w: Math.cos(v.yaw / 2) });
+  }
+
+  /** Puts a vehicle on the closest street that leads its way. Returns false when there is none. */
+  join(v) {
+    const flat = (a) => Math.hypot(a.x - v.position.x, a.z - v.position.z), off = (n, q) => Math.cos(Math.atan2(q.x - n.x, q.z - n.z) - v.yaw);
+    const n = this.streets.around(v.position.x, v.position.z, 16).filter((q) => this.open(q, v.kind)).sort((a, b) => flat(a) - flat(b))[0];
+    const next = n?.links.map((l) => l.to).filter((q) => this.open(q, v.kind)).sort((a, b) => off(n, b) - off(n, a))[0];
+    if (!next) return false;
+    Object.assign(v, { from: n, to: next, wait: 0, push: 0 });
+    v.top ??= 6;
+    if (!this.moving.includes(v)) this.moving.push(v);
+    return true;
+  }
+
+  /** The closest vehicle that can be taken from here: a bike at arm's length, a car at its side. */
+  rideNear(p) {
+    let best = null, d = 1.3;
+    for (const v of this.fleet.items) {
+      if (v.runner || v.racer || v.cop || v.speed > 5 || (v.loose && v.quaternion && !v.size.two && Math.abs(v.quaternion.x) + Math.abs(v.quaternion.z) > 0.35)) continue;
+      const q = v.size.two ? Math.hypot(v.position.x - p.x, v.position.z - p.z) - 1 : beside(p, v.position, v.yaw, v.size.length, v.size.width);
+      if (q < d) { d = q; best = v; }
+    }
     return best;
   }
 

@@ -41,7 +41,7 @@ export function vehicleMaterial(env) {
         .replace('#include <color_vertex>', 'vColor = vec4( color.rgb, 1.0 ); vFinish = aFinish;\n#ifdef USE_INSTANCING_COLOR\nif ( aFinish.z > 0.5 && aFinish.z < 1.5 ) vColor = vec4( instanceColor.rgb, 1.0 );\n#endif');
       shader.fragmentShader = shader.fragmentShader.replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\nvarying vec3 vFinish; uniform float uBrake;${env.lamps ? '' : ' uniform float uNight;'}`)
         .replace('#include <emissivemap_fragment>', `if ( vFinish.z > 3.5 ) totalEmissiveRadiance += step( 0.5, fract( uTime * 2.2 + ( vFinish.z > 4.5 ? 0.5 : 0.0 ) ) ) * ( vFinish.z > 4.5 ? vec3( 0.1, 0.5, 5.0 ) : vec3( 5.0, 0.12, 0.06 ) );
-          else if ( vFinish.z > 1.5 ) totalEmissiveRadiance += vFinish.z > 2.5 ? vec3( 2.2, 0.08, 0.04 ) * ( uNight + uBrake * 1.6 ) : uNight * vec3( 5.0, 4.4, 3.4 );`)
+          else if ( vFinish.z > 1.5 ) totalEmissiveRadiance += vFinish.z > 2.5 ? vec3( 1.0, 0.03, 0.015 ) * ( uNight + uBrake * 2.2 ) : uNight * vec3( 5.0, 4.4, 3.4 );`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;');
     },
   });

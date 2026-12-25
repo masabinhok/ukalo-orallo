@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RAPIER } from '../core/physics.js';
 import { VEHICLES } from '../vehicle/tuning.js';
 
-const MASS = { motorbike: 150, scooter: 120, taxi: 620, micro: 1100, truck: 2400 };
+const MASS = { motorbike: 150, scooter: 120, taxi: 620, micro: 1100, truck: 2400, jeep: 900, police: 900 };
 const NEAR = 7.5, THROWN = 8; // metres around a vehicle that are checked, m/s lost at once that throw a rider off
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -56,7 +56,7 @@ export class Crashes {
   #touch(box, va, v, dt, mine) {
     const { nx, nz, gap } = apart(box, this.#box(this.other, v.position, v.yaw, v.size.length, v.size.width)), vb = this.#velocity(v);
     const closing = (va.x - vb.x) * nx + (va.z - vb.z) * nz;
-    if (closing < (v.size.two ? 1.4 : 2.6) || gap > 0.05 + closing * dt * 1.5 || gap < -0.9) return;
+    if (closing < (v.racer ? 4.5 : v.size.two ? 1.4 : 2.6) || gap > 0.05 + closing * dt * 1.5 || gap < -0.9) return;
     if (v.loose && v.loose.age < 0.35) return;
     const at = { x: v.position.x - nx * v.size.width * 0.5, y: v.position.y + 0.6, z: v.position.z - nz * v.size.width * 0.5 };
     if (!v.loose) this.strike(v);
@@ -64,6 +64,8 @@ export class Crashes {
     this.#noise(at, closing, { x: -nx, z: -nz });
     if (!mine) return;
     const { combat } = this.world;
+    if (v.cop) { if (va.x * nx + va.z * nz > 4) combat.crime(1, true); return; }
+    if (v.racer) { v.thrown = false; return; } // they knew what they were getting into
     if (v.thrown) { v.thrown = false; combat.crime(closing > 9 ? 0.8 : 0.35); } else if (closing > 4) combat.crime(0.12);
   }
 
@@ -119,6 +121,7 @@ export class Crashes {
     const p = me.position, soft = me.t.cabin ? 0.45 : 1;
     if (!this.loose.some((v) => v.loose.age < 0.05)) this.#noise({ x: p.x + me.bumpX * 0.5, y: p.y + 0.6, z: p.z + me.bumpZ * 0.5 }, k, { x: -me.bumpX, z: -me.bumpZ });
     const was = this.damage;
+    if (me.t.cabin && k > 4) { const c = Math.cos(world.game.vehicleYaw), n = Math.sin(world.game.vehicleYaw), x = me.bumpX * c - me.bumpZ * n, z = me.bumpX * n + me.bumpZ * c, w = me.t.halfWidth, l = me.t.length / 2, f = Math.min(w / Math.max(Math.abs(x), 0.01), l / Math.max(Math.abs(z), 0.01)); this.dent = [x * f, 0.65, z * f, Math.min(0.3, (this.dent?.[3] ?? 0) + k * 0.016)]; world.game.visual.setDent(this.dent); }
     this.damage = Math.min(100, this.damage + Math.max(0, k - 2.4) * 2.6 * soft);
     if (was <= 60 && this.damage > 60) world.game.hud.toast(`Your ${VEHICLES[world.game.vehicleId].label.toLowerCase()} is badly damaged. A workshop can repair it`, 4);
     me.fit = 1 - 0.5 * Math.max(0, (this.damage - 40) / 60);
@@ -126,9 +129,9 @@ export class Crashes {
     if (k > THROWN && !me.t.cabin) {
       me.down = Math.random() < 0.5 ? 1 : -1;
       world.throwOff({ x: me.before.x * 0.6, y: 2.2 + k * 0.08, z: me.before.z * 0.6 }, (k - 6) * 4.2);
-    } else { me.wobble = Math.min(1, k / 7); if (k > THROWN) world.combat.hurt((k - 7) * 3); }
+    } else { me.wobble = Math.min(1, k / 7); if (k > THROWN) world.combat.hurt((k - 7) * (me.t.cabin ? 1.6 : 3)); }
   }
-  repair() { this.damage = 0; this.world.game.vehicle.fit = 1; }
+  repair() { this.damage = 0; this.dent = null; this.world.game.visual.setDent?.(null); this.world.game.vehicle.fit = 1; }
 
   /** Vehicles that run into the player on foot. */
   #onFoot(items) {
@@ -160,8 +163,8 @@ export class Crashes {
       const ground = world.game.level.terrain.heightAt(v.position.x, v.position.z);
       if (v.position.y < ground - 1.5) { world.traffic.remove(v); continue; }
       if (v.smokes && (v.puff = (v.puff ?? 0) - dt) <= 0) { v.puff = 0.16; world.combat.effects.smoke({ x: v.position.x + this.fwd.x * v.size.length * 0.36, y: v.position.y + v.size.height * 0.6, z: v.position.z + this.fwd.z * v.size.length * 0.36 }, 1); }
-      if (l.still > 1.4 && !v.empty) {
-        if (this.up.y > 0.93 && v.hp > 0 && Math.random() < 0.75 && this.#driveOn(v)) continue;
+      if (l.still > (v.racer ? 0.5 : 1.4) && !v.empty && !v.crew) {
+        if (this.up.y > 0.93 && v.hp > 0 && (v.racer || Math.random() < 0.75) && this.#driveOn(v)) continue;
         this.#leave(v);
       }
       if (l.still > 45 && !world.visible(v.position.x, v.position.z, 110) || flat(v.position, world.position) > 170) world.traffic.remove(v);
@@ -169,19 +172,15 @@ export class Crashes {
   }
 
   #driveOn(v) {
-    const { world } = this, { traffic, streets } = world;
-    const n = streets.around(v.position.x, v.position.z, 16).filter((q) => traffic.open(q, v.kind)).sort((a, b) => flat(a, v.position) - flat(b, v.position))[0];
-    const next = n?.links.map((l) => l.to).filter((q) => traffic.open(q, v.kind)).sort((a, b) => Math.cos(Math.atan2(b.x - n.x, b.z - n.z) - v.yaw) - Math.cos(Math.atan2(a.x - n.x, a.z - n.z) - v.yaw))[0];
-    if (!next) return false;
+    const { world } = this, { traffic } = world;
+    if (!traffic.join(v)) return false;
     const { size: s, body, collider } = v;
     body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
     collider.setHalfExtents({ x: s.width / 2, y: s.height / 2 - 0.1, z: s.length / 2 });
     collider.setTranslationWrtParent({ x: 0, y: s.height / 2 + 0.1, z: 0 });
     collider.setFriction(0.1);
-    Object.assign(v, { from: n, to: next, speed: 0, wait: 0, push: 0, pitch: 0, lean: 0, loose: null, quaternion: null });
-    v.top ??= 6;
+    Object.assign(v, { speed: 0, pitch: 0, lean: 0, loose: null, quaternion: null });
     this.loose = this.loose.filter((o) => o !== v);
-    traffic.moving.push(v);
     world.sound('horn', v.position, 0.85);
     return true;
   }

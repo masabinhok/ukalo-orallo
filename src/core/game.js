@@ -249,7 +249,7 @@ export class Game {
     v.response = this.settings.steering;
     this.level.tick?.(this.focus);
     if (this.open && !walking) this.camera.orbit(input.lookX, input.lookY);
-    v.step(dt, waiting || walking || this.open?.transit ? this.#waitingInput() : input);
+    v.step(dt, waiting || walking || this.open?.transit || this.open?.story.race?.held ? this.#waitingInput() : input);
     this.honking = this.state === 'riding' && !walking && input.horn;
     if (this.state === 'riding') this.open?.tick(dt, input);
     if (waiting && this.race?.state === 'countdown') v.rev = Math.max(v.rev, input.throttle * 0.6);
@@ -329,6 +329,7 @@ export class Game {
   /** Runs `seconds` of game time without drawing. Used by the automated play-through. */
   simulate(seconds, until) {
     for (let i = 0; i < seconds / FIXED_DT; i++) {
+      this.pose.position.copy(this.vehicle.position); this.pose.quaternion.copy(this.vehicle.rotation);
       this.tick(FIXED_DT);
       this.physics.world.step();
       if (until?.(this)) return (i + 1) * FIXED_DT;

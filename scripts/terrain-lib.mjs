@@ -107,6 +107,23 @@ export function chain(ways, toXZ) {
   }
   return best[0][1] < best.at(-1)[1] ? best.reverse() : best;
 }
+/** The shortest way along mapped roads between the points closest to `from` and `to`, given in local metres. */
+export function wayBetween(ways, toXZ, from, to) {
+  const nodes = new Map(), at = (p) => { const k = `${p.lat.toFixed(7)},${p.lon.toFixed(7)}`; if (!nodes.has(k)) nodes.set(k, { xz: toXZ(p.lat, p.lon), links: [], cost: Infinity }); return nodes.get(k); };
+  for (const w of ways) w.geometry.forEach((p, i, g) => { if (!i) return; const a = at(g[i - 1]), b = at(p), d = Math.hypot(a.xz[0] - b.xz[0], a.xz[1] - b.xz[1]); a.links.push([b, d]); b.links.push([a, d]); });
+  const all = [...nodes.values()], near = (q) => all.reduce((m, n) => (Math.hypot(n.xz[0] - q[0], n.xz[1] - q[1]) < Math.hypot(m.xz[0] - q[0], m.xz[1] - q[1]) ? n : m)), start = near(from), goal = near(to), open = new Set([start]);
+  start.cost = 0;
+  while (open.size) {
+    const n = [...open].reduce((a, b) => (b.cost < a.cost ? b : a));
+    open.delete(n);
+    if (n === goal) break;
+    for (const [m, d] of n.links) if (n.cost + d < m.cost) { m.cost = n.cost + d; m.back = n; open.add(m); }
+  }
+  if (goal.cost === Infinity) throw new Error('The roads do not connect these two points.');
+  const line = [];
+  for (let n = goal; n; n = n.back) line.unshift(n.xz);
+  return line;
+}
 export const clip = (line, limit) => { // longest run inside the square
   let best = [], run = [];
   for (const p of [...line, [Infinity, 0]]) {

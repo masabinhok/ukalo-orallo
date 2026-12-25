@@ -164,5 +164,7 @@ export class Traffic {
     return best;
   }
 
+  refresh() { for (const v of [...this.moving]) if (!v.runner) this.remove(v); this.started = false; this.timer = 0; }
+
   dispose() { for (const v of [...this.fleet.items]) this.remove(v); this.fleet.dispose(); }
 }

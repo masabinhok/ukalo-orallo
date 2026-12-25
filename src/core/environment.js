@@ -223,7 +223,8 @@ const LAMP_PARS = /* glsl */`
       float d2 = dot( to, to );
       if ( d2 < 420.0 ) sum += uLamps[ i ].w * ( 0.25 + 0.75 * max( dot( n, to ) * inversesqrt( d2 ), 0.0 ) ) * smoothstep( 420.0, 40.0, d2 ) * 26.0 / ( 14.0 + d2 );
     }
-    vec3 light = vec3( 1.0, 0.62, 0.3 ) * sum * 0.62;
+    // Between the lamps the glow of the city is enough to see people and walls.
+    vec3 light = vec3( 1.0, 0.62, 0.3 ) * sum * 0.62 + vec3( 0.05, 0.062, 0.095 ) * ( 0.5 + 0.5 * max( n.y, 0.0 ) );
     if ( uHead.w > 0.0 ) {
       vec3 to = p - uHead.xyz;
       float d = length( to ), cone = dot( to / max( d, 0.01 ), uHeadDir );

@@ -125,6 +125,7 @@ export class OpenWorld {
     this.#stand(n.x, game.level.terrain.heightAt(n.x, n.z) + 0.05, n.z, this.camera.yaw);
     game.respawn({ x: n.x + 1.5, z: n.z, yaw: game.level.nearestRoad(n).yaw });
     this.camera.pitch = -0.08;
+    this.crowd.refresh(); this.traffic.refresh();
     this.earn(-cost);
     game.hud.fade(false);
     game.hud.toast(hospital ? `Treated in hospital for Rs ${cost}` : `Released by the police for Rs ${cost}`, 4);

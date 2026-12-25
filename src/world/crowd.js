@@ -121,5 +121,8 @@ export class Crowd {
     b.position.set(x, this.terrain.heightAt(x, z), z);
   }
 
+  /** Somewhere else in the city: the street there is already busy. */
+  refresh() { for (const c of [...this.list]) if (!c.role || c.mode === 'down') this.remove(c); this.started = false; this.timer = 0; }
+
   dispose() { for (const c of [...this.list]) this.remove(c); }
 }

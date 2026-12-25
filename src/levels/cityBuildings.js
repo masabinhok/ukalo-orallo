@@ -293,7 +293,8 @@ const FACADE = /* glsl */`
   {
     float kind = vInfo.x, seed = vInfo.y / 255.0, special = vInfo.z;
     float dist = length( vViewPosition ), soft = smoothstep( 40.0, 160.0, dist );
-    vec3 along = vFaceN.y > 0.5 ? vec3( 1.0, 0.0, 0.0 ) : normalize( cross( vec3( 0.0, 1.0, 0.0 ), vFaceN ) );
+    // Faces that look straight up or down, such as the undersides of cables, have no direction along the wall.
+    vec3 along = abs( vFaceN.y ) > 0.5 ? vec3( 1.0, 0.0, 0.0 ) : normalize( cross( vec3( 0.0, 1.0, 0.0 ), vFaceN ) );
     vec2 uv = vWall.xy;
     vec4 dirt = texture2D( uNoise, vec2( uv.x * 0.035 + seed * 5.0, uv.y * 0.05 + seed ) );
     // Each surface reads only what it shows; far away the average colour is enough.

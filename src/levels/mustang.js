@@ -6,7 +6,7 @@ import { createBackdrop } from './backdrop.js';
 import { InstancedProps } from './instances.js';
 import { loadProps, prayerFlagStrings, propMaterials } from './props.js';
 import { layoutMustang, scatterCell } from './mustangLayout.js';
-import { SUN_AZIMUTH } from './sun.js';
+import { SUNS } from './sun.js';
 
 const BASE = `${import.meta.env.BASE_URL}assets/`;
 
@@ -16,7 +16,7 @@ async function gunzip(name) {
   return new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
 
-/** Undoes packHeights() from scripts/build-mustang.mjs. */
+/** Undoes packHeights() from scripts/terrain-lib.mjs. */
 function unpackHeights(bytes, n, scale, offset = 0) {
   const out = new Float32Array(n * n), size = n * n;
   let rowStart = 0, q = 0;
@@ -40,7 +40,7 @@ export async function createMustangLevel(engine) {
   const { n, cell } = data;
   const [env, heightBytes, maskBytes, lightBytes, farBytes, geometries] = await Promise.all([
     Environment.load(engine, {
-      hdri: `${BASE}hdri/sky.hdr`, sunAzimuth: SUN_AZIMUTH, sunIntensity: 4.6, skyIntensity: 0.8, exposure: 0.92,
+      hdri: `${BASE}hdri/sky.hdr`, sunAzimuth: SUNS.mustang.azimuth, sunIntensity: 4.6, skyIntensity: 0.8, exposure: 0.92,
       haze: { density: 0.00005, falloff: 0.00032, base: 0 },
     }),
     gunzip('height'), gunzip('masks'), gunzip('light'), gunzip('far'), loadProps('mustang-props'),

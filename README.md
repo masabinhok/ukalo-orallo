@@ -49,7 +49,7 @@ Everything the game needs is in the repository. These scripts recreate the asset
 | Command | Does |
 |---|---|
 | `node scripts/fetch-assets.mjs` | Downloads and converts the sky and textures |
-| `node scripts/build-mustang.mjs` | Builds the terrain from elevation and map data |
+| `node scripts/build-level.mjs mustang` | Builds the terrain from elevation and map data |
 | `blender --background --factory-startup --python scripts/blender/vehicles.py -- "$PWD"` | Builds the motorbike, scooter and rider (`props.py` for the village) |
 | `node scripts/optimize-models.mjs` | Compresses the models |
 

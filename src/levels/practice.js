@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { Environment } from '../core/environment.js';
 import { Terrain, ROAD_RANGE } from './terrain.js';
 import { bakeLight, distanceField, fbm, resample, smoothstep } from './fields.js';
-import { SUN, SUN_AZIMUTH } from './sun.js';
+import { SUNS, sunVector } from './sun.js';
 
 const CIRCUIT = [[0, -130], [70, -128], [128, -90], [120, -30], [62, -8], [70, 48], [130, 84], [96, 140], [20, 132], [-18, 78], [-70, 70], [-128, 104], [-150, 40], [-104, -10], [-128, -70], [-72, -122]];
 
 /** A small, made-up basin for learning the controls: a dirt circuit and a few jumps. */
 export async function createPracticeLevel(engine) {
   const env = await Environment.load(engine, {
-    hdri: `${import.meta.env.BASE_URL}assets/hdri/sky.hdr`, sunAzimuth: SUN_AZIMUTH,
+    hdri: `${import.meta.env.BASE_URL}assets/hdri/sky.hdr`, sunAzimuth: SUNS.practice.azimuth,
     haze: { density: 0.0004, falloff: 0.002, base: 0 },
   });
   const n = 257, cell = 2, min = -256;
@@ -27,7 +27,7 @@ export async function createPracticeLevel(engine) {
     heights[k] = h;
     masks[k * 4] = Math.min(255, (dist[k] / ROAD_RANGE) * 255);
   }
-  const terrain = await Terrain.create(env, { n, cell, heights, masks, light: bakeLight(heights, n, cell, SUN) });
+  const terrain = await Terrain.create(env, { n, cell, heights, masks, light: bakeLight(heights, n, cell, sunVector('practice')) });
   engine.scene.add(terrain.group);
 
   const gates = [];

@@ -1,7 +1,13 @@
-// Sun of the HDRI in use (48° up). The baked terrain light must match the real-time
-// sun, so both read the direction from here. Azimuth: radians from +X towards +Z.
-export const SUN_ELEVATION = 0.838;
-export const SUN_AZIMUTH = 2.55;
-export const SUN = [
-  Math.cos(SUN_ELEVATION) * Math.cos(SUN_AZIMUTH), Math.sin(SUN_ELEVATION), Math.cos(SUN_ELEVATION) * Math.sin(SUN_AZIMUTH),
-];
+// Sun direction per level. The baked terrain light must match the real-time sun, so the build
+// scripts and the game both read it from here.
+// elevation: that of the sun in the sky image; azimuth: radians from +X (east) towards +Z (south).
+export const SUNS = {
+  mustang: { elevation: 0.838, azimuth: 2.55 },
+  practice: { elevation: 0.838, azimuth: 2.55 },
+  'bp-highway': { elevation: 0.838, azimuth: 0.75 },
+};
+
+export function sunVector(level) {
+  const { elevation: e, azimuth: a } = SUNS[level];
+  return [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)];
+}

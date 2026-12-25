@@ -23,3 +23,5 @@
 - 2026-12-25 — Far shadow cascades are redrawn every 2nd and 3rd frame; they move too little on screen to notice.
 - 2026-12-25 — The road's climb profile is the signature of the interface: the game is called "uphill, downhill", and the profile is real data.
 - 2026-12-25 — Milestone 2 is the BP Highway: hairpins suit the name and the handling, and it reuses the terrain and road tools.
+- 2026-12-25 — The BP Highway square is centred 1 km east and 1.25 km north of Sindhuli Gadhi (OSM node 3499329874). It holds the fort village and 14 hairpins; a square further south has 26, but no fort.
+- 2026-12-25 — The BP Highway trial climbs and ends at the fort: "ukalo".

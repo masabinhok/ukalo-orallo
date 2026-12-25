@@ -1,6 +1,6 @@
 # Terrain and props
 
-## Height data (`scripts/build-mustang.mjs`)
+## Height data (`scripts/build-level.mjs`)
 
 - Source: Copernicus GLO-30 (30 m), resampled bicubic to a 2 m grid, 2049². Large shapes stay real.
 - A 30 m grid has no gullies or cliffs. Add them where the slope allows: ridged noise (up to 34 m) above a slope of 0.22, and rock ledges 38–64 m apart on steep, noise-selected faces.

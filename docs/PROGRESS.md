@@ -24,7 +24,7 @@ Milestone 1 finished on 2026-12-25. Playable at https://masabinhok.github.io/uka
 
 # Milestone 2: BP Highway
 
-- [ ] A. Check the tools and measure the baseline
+- [x] A. Check the tools and measure the baseline: Upper Mustang at 1080p gives 60 fps on the RTX 4060 (High, full resolution); on Intel UHD 54 (Low) and 59 (Medium), both at the 60 % resolution floor, and 30 in one Medium run while other programs used the chip. No headroom on Intel, so the forest must be light.
 - [ ] B. Terrain and road
 - [ ] C. Models and forest
 - [ ] D. The ride and the time trial

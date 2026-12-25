@@ -12,9 +12,13 @@ export class ChaseCamera {
     this.pos = new THREE.Vector3();
     this.look = new THREE.Vector3();
     this.shake = 0;
+    this.motion = 1; // 0 turns camera vibration off
     this.tmp = new THREE.Vector3();
     this.fwd = new THREE.Vector3();
   }
+
+  /** Opens a ride by swinging from the front of the vehicle round to the chase position. */
+  sweep() { this.intro = 1; }
 
   snap(position, yaw) {
     this.yaw = yaw;
@@ -25,7 +29,7 @@ export class ChaseCamera {
   toggle() { this.mode = this.mode === 'chase' ? 'helmet' : 'chase'; this.first = true; }
 
   /** `heightAt(x, z)` keeps the camera above ground; `blocked(from, to)` returns a free fraction 0..1. */
-  update(dt, { position, quaternion, speed, lean, head, impact }, heightAt, blocked) {
+  update(dt, { position, quaternion, speed, lean, head, impact, surface }, heightAt, blocked) {
     const { camera } = this;
     this.shake = Math.max(this.shake * Math.exp(-6 * dt), Math.min(impact * 0.05, 0.4));
     const fwd = this.fwd.set(0, 0, 1).applyQuaternion(quaternion);
@@ -43,8 +47,10 @@ export class ChaseCamera {
       this.yaw += wrap(yaw - this.yaw) * (this.first ? 1 : damp(3.2 + s * 3, dt));
       // Follow height a little late, so bumps move the bike and not the whole picture.
       this.height = this.first ? position.y : this.height + (position.y - this.height) * damp(9, dt);
-      const dist = 4.1 + s * 1.5, up = 1.75 + s * 0.15;
-      const eye = this.tmp.set(position.x - Math.sin(this.yaw) * dist, this.height + up - fwd.y * dist * 0.75, position.z - Math.cos(this.yaw) * dist);
+      const dist = 3.9 + s * 0.7, up = 1.55 - s * 0.2; // lower and closer: the ground rushes past
+      this.intro = Math.max(0, (this.intro ?? 0) - dt / 2.4);
+      const turn = this.yaw + 2.5 * this.intro ** 3;
+      const eye = this.tmp.set(position.x - Math.sin(turn) * dist, this.height + up - fwd.y * dist * 0.75, position.z - Math.cos(turn) * dist);
       this.look.set(position.x + fwd.x * 1.6, this.height + 1.12 + fwd.y * 1.6, position.z + fwd.z * 1.6);
       const free = blocked(this.look, eye);
       if (free < 1) eye.lerpVectors(this.look, eye, Math.max(free - 0.06, 0.2));
@@ -53,8 +59,12 @@ export class ChaseCamera {
       camera.up.set(0, 1, 0);
       camera.lookAt(this.look);
       camera.rotateZ(lean * 0.1);
-      camera.fov += (58 + s * 17 - camera.fov) * (this.first ? 1 : damp(3, dt));
+      camera.fov += (56 + s * 26 - camera.fov) * (this.first ? 1 : damp(3, dt));
     }
+    // Road buzz grows with speed; smooth noise, so it reads as vibration and not as jitter.
+    const buzz = this.motion * s * s * (surface === 'road' ? 0.008 : 0.014);
+    this.t = (this.t ?? 0) + dt;
+    if (surface !== 'air') camera.position.y += buzz * (Math.sin(this.t * 61) + Math.sin(this.t * 43.7));
     if (this.shake > 0.002) {
       camera.position.x += (Math.random() - 0.5) * this.shake * 0.4;
       camera.position.y += (Math.random() - 0.5) * this.shake * 0.4;

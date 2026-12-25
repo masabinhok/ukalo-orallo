@@ -1,16 +1,16 @@
 // Headless check of the built game: it renders, logs no errors, and time trials can be
 // finished with scripted input on each vehicle.
-// Usage: node scripts/verify.mjs [--level practice] [--out docs/screenshots/x.jpg] [--ride 6] [--trial]
+// Usage: node scripts/verify.mjs [--level practice] [--out docs/screenshots/x.jpg] [--ride 6] [--trial] [--only --vehicle scooter]
 import { parseArgs } from 'node:util';
 import { openGame, shot, assertClean } from './lib-browser.mjs';
 
 const { values: o } = parseArgs({ options: {
-  level: { type: 'string', default: 'practice' }, vehicle: { type: 'string', default: 'motorbike' },
+  level: { type: 'string', default: 'practice' }, vehicle: { type: 'string', default: 'motorbike' }, only: { type: 'boolean', default: false },
   out: { type: 'string', default: 'docs/screenshots/latest.jpg' }, ride: { type: 'string', default: '6' },
   trial: { type: 'boolean', default: false }, quality: { type: 'string', default: 'medium' },
 } });
 
-const vehicles = o.trial ? ['motorbike', 'scooter'] : [o.vehicle];
+const vehicles = o.trial && !o.only ? ['motorbike', 'scooter'] : [o.vehicle];
 for (const vehicle of vehicles) {
   const { page, errors, close } = await openGame({ query: `?play&level=${o.level}&vehicle=${vehicle}&quality=${o.quality}&autopilot&mode=${o.trial ? 'trial' : 'free'}` });
   try {

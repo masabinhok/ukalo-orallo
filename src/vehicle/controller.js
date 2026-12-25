@@ -18,6 +18,7 @@ const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 export class VehicleController {
   constructor(world, tuning, surfaceAt) {
     this.world = world;
+    this.response = 1; // steering response chosen in the settings
     this.t = tuning;
     this.surfaceAt = surfaceAt;
     this.body = world.createRigidBody(
@@ -50,7 +51,7 @@ export class VehicleController {
     this.body.setRotation(new THREE.Quaternion().setFromAxisAngle(UP, yaw), true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    Object.assign(this, { steer: 0, speed: 0, slip: 0, lean: 0, yawRate: 0, throttle: 0, airTime: 0, impact: 0, landing: 0, surface: 'road', gear: 0, rev: 0, accel: 0 });
+    Object.assign(this, { steer: 0, speed: 0, slip: 0, lean: 0, yawRate: 0, throttle: 0, airTime: 0, impact: 0, landing: 0, surface: 'road', gear: 0, rev: 0, accel: 0, brake: 0, pull: 0, curvature: 0, shift: 0 });
     this.velocity.set(0, 0, 0);
     this.sync();
     this.prevPosition.copy(this.position);
@@ -120,6 +121,11 @@ export class VehicleController {
     this.surface = grounded ? this.surfaceAt(this.position.x, this.position.z) : 'air';
     const grip = (t.grip[this.surface] ?? 0) * (input.drift ? t.driftGrip : 1);
 
+    // Keys are on or off; hands are not. Ease the levers in, let them go quickly.
+    this.pull = damp(this.pull, input.throttle, input.throttle > this.pull ? 7 : 16, dt);
+    this.brake = damp(this.brake, input.brake, input.brake > this.brake ? 6 : 18, dt);
+    this.shift = Math.max(0, this.shift - dt);
+
     // --- Forces along the ground ----------------------------------------------
     const fwd = v.fwd.addScaledVector(target, -v.fwd.dot(target)).normalize();
     const left = v.left.crossVectors(target, fwd).normalize();
@@ -128,18 +134,20 @@ export class VehicleController {
     const normalLoad = clamp(load / G, 0, 2.2);
 
     if (grounded) {
-      const throttle = input.throttle;
+      const throttle = input.throttle && this.pull * (this.shift > 0 ? 0.15 : 1);
       if (throttle > 0) {
         // Constant pull off the line, then constant power, fading out at the top speed.
         const pull = Math.min(t.launch, t.power / Math.max(Math.abs(vf), 1)) * (1 - (Math.max(vf, 0) / t.topSpeed) ** 4);
         vf += Math.max(pull, 0) * throttle * Math.min(1, 0.45 + grip * 0.65) * dt;
       }
       if (input.brake > 0) {
-        if (vf > 0.4) vf = Math.max(0, vf - t.brake * input.brake * Math.min(1, 0.35 + grip * 0.7) * dt);
+        // Tyres share their grip between turning and stopping, so a leaning bike brakes more gently.
+        const turning = clamp(Math.abs(this.yawRate * vf) / (grip * G + 0.1), 0, 1);
+        if (vf > 0.4) vf = Math.max(0, vf - t.brake * this.brake * Math.min(1, 0.35 + grip * 0.7) * (1 - 0.4 * turning * turning) * dt);
         else if (!throttle) vf = Math.max(vf - 3 * dt, -t.reverse);
       }
       if (input.drift && vf > 0) vf = Math.max(0, vf - 3.4 * dt);
-      const drag = SURFACE_DRAG[this.surface] + (throttle || input.brake > 0 || Math.abs(vf) > 1.2 ? 0 : 5) + (throttle ? 0 : 0.5);
+      const drag = SURFACE_DRAG[this.surface] + (throttle || input.brake > 0 || Math.abs(vf) > 1.2 ? 0 : 5) + (throttle ? 0 : 0.9); // engine braking
       const over = this.surface === 'water' ? Math.max(0, Math.abs(vf) - 6) * 0.6 : 0;
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), (drag * (throttle ? 0.35 : 1) + over) * dt);
       // Help on climbs: keep a third of the slope force, or the hills stop a 110 cc engine dead.
@@ -154,11 +162,17 @@ export class VehicleController {
     this.accel = damp(this.accel, clamp((vf - before) / dt, -12, 12), 10, dt);
 
     // --- Steering ---------------------------------------------------------------
-    this.steer = damp(this.steer, input.steer, Math.abs(input.steer) > 0.01 ? t.steerSpeed : t.steerSpeed * 1.5, dt);
     const speed = Math.abs(vf);
+    // Slower hands at speed: small taps correct the line, holding the key commits to the turn.
+    const hands = t.steerSpeed * this.response * (1 - 0.45 * Math.min(speed / 25, 1));
+    this.steer = damp(this.steer, input.steer, Math.abs(input.steer) > 0.01 ? hands : hands * 1.7, dt);
     const cornering = Math.max(grip, input.drift ? 0.95 : 0) * G * t.highSpeedSteer;
     const curvature = Math.min(1 / t.minRadius, cornering / Math.max(speed * speed, 0.1));
-    let yawTarget = this.steer * curvature * vf;
+    // The tightest possible turn grows with 1/v². Without a limit, braking in a corner snaps the
+    // bike inwards, so the line may only tighten slowly while the brake is on.
+    const tighten = (1.6 - (1.52 - 2 / (speed * speed + 4)) * this.brake * Math.min(speed / 5, 1)) * dt;
+    this.curvature = Math.min(curvature, this.curvature + tighten);
+    let yawTarget = this.steer * this.curvature * vf;
     if (input.drift) yawTarget *= 1.35;
     this.yawRate = grounded ? damp(this.yawRate, yawTarget, 11, dt) : damp(this.yawRate, this.steer * 0.8, 1.2, dt);
 
@@ -191,10 +205,13 @@ export class VehicleController {
   #updateGearbox(dt) {
     const { gears } = this.t;
     const s = Math.abs(this.speed);
-    if (s > gears[this.gear] * 0.95 && this.gear < gears.length - 1) this.gear++;
+    if (s > gears[this.gear] * 0.95 && this.gear < gears.length - 1) { this.gear++; this.shift = 0.14; }
     else if (this.gear > 0 && s < gears[this.gear - 1] * 0.62) this.gear--;
     const free = this.grounded ? 0 : 0.35;
-    const target = clamp(s / gears[this.gear], 0, 1) * 0.85 + this.throttle * (0.15 + free);
+    // A scooter's belt drive holds the revs while the speed catches up; a gearbox ties them together.
+    const target = gears.length === 1
+      ? (s / gears[0]) * 0.45 + this.throttle * (0.34 + free) + Math.min(s / 6, 1) * 0.08
+      : clamp(s / gears[this.gear], 0, 1) * 0.85 + this.throttle * (0.15 + free);
     this.rev = damp(this.rev, clamp(target, 0, 1), 9, dt);
   }
 

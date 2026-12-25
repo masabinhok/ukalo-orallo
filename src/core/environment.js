@@ -175,6 +175,14 @@ export class Environment {
     if (Math.abs(camera.fov - this.fov) > 0.6) this.refresh();
     camera.updateMatrixWorld();
     this.csm.update();
+    // Far cascades change slowly on screen: redraw the second every 2nd frame, the third every 3rd.
+    this.tick = (this.tick ?? 0) + 1;
+    const jumped = !this.lastEye || this.lastEye.distanceTo(camera.position) > 8;
+    (this.lastEye ??= new THREE.Vector3()).copy(camera.position);
+    this.csm.lights.forEach((l, i) => {
+      l.shadow.autoUpdate = false;
+      if (i === 0 || jumped || !l.shadow.map || this.tick % (i + 1) === 0) l.shadow.needsUpdate = true;
+    });
   }
 
   refresh() {

@@ -2,7 +2,7 @@
  * Follows the level path with plain throttle/brake/steer input, like a careful rider.
  * Used by the automated play-through (`?autopilot`).
  */
-export function createAutopilot(game, { pace = 0.8 } = {}) {
+export function createAutopilot(game, { pace = 0.68 } = {}) {
   let index = 0;
   return () => {
     const { vehicle, level } = game;
@@ -28,11 +28,11 @@ export function createAutopilot(game, { pace = 0.8 } = {}) {
 
     // Slow down early enough for the tightest bend within braking distance.
     let limit = vehicle.t.topSpeed;
-    const horizon = Math.ceil((10 + speed * speed * 0.12) / spacing);
+    const horizon = Math.ceil((10 + speed * speed * 0.18) / spacing);
     for (let i = 1; i <= horizon; i++) {
       const bend = Math.abs(wrap(heading(index + i + 1) - heading(index + i - 1))) / (2 * spacing);
       const corner = Math.sqrt((vehicle.t.grip.dirt * 9.81 * pace) / Math.max(bend, 1e-3));
-      limit = Math.min(limit, Math.sqrt(corner ** 2 + 2 * 4 * Math.max(0, (i - 2) * spacing)));
+      limit = Math.min(limit, Math.sqrt(corner ** 2 + 2 * 3 * Math.max(0, (i - 3) * spacing)));
     }
     return { throttle: speed < limit ? 1 : 0, brake: speed > limit * 1.12 ? 1 : 0, steer: Math.max(-1, Math.min(1, error * 3.2)), drift: false };
   };

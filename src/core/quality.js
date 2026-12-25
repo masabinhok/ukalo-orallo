@@ -1,6 +1,18 @@
 // Graphics presets. Everything that trades looks for speed is decided here.
 export const QUALITY = {
-  low: { pixelRatio: 1, cascades: 2, shadowMap: 1024, shadowFar: 90, ao: false, bloom: false, scatter: 0.35, viewScale: 0.6 },
-  medium: { pixelRatio: 1.25, cascades: 3, shadowMap: 2048, shadowFar: 160, ao: 'half', bloom: true, scatter: 0.7, viewScale: 0.85 },
-  high: { pixelRatio: 1.75, cascades: 3, shadowMap: 2048, shadowFar: 240, ao: 'full', bloom: true, scatter: 1, viewScale: 1 },
+  low: { pixelRatio: 1, cascades: 2, shadowMap: 1024, shadowFar: 90, ao: false, bloom: false, scatter: 0.35, viewScale: 0.6, smaa: 'LOW' },
+  medium: { pixelRatio: 1.25, cascades: 3, shadowMap: 2048, shadowFar: 160, ao: 'half', bloom: true, scatter: 0.7, viewScale: 0.85, smaa: 'MEDIUM' },
+  high: { pixelRatio: 1.75, cascades: 3, shadowMap: 2048, shadowFar: 240, ao: 'full', bloom: true, scatter: 1, viewScale: 1, smaa: 'HIGH' },
 };
+
+/** Guesses a preset from the graphics chip. Laptops with two chips often give the browser the slow one. */
+export function suggestQuality() {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return 'low';
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  if (/RTX|Radeon RX [6-9]\d{3}|Apple M\d/i.test(name)) return 'high';
+  if (/NVIDIA|GeForce|Radeon RX|Radeon Pro|Arc/i.test(name)) return 'medium';
+  return 'low';
+}

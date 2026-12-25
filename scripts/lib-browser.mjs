@@ -20,7 +20,7 @@ export async function openGame({ query = '', width = 1280, height = 720, url } =
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  await page.goto(url + query);
+  await page.goto(`${url}${query}${query ? '&' : '?'}adaptive=0`);
   const close = async () => { await browser.close(); await server?.close(); };
   return { page, errors, close };
 }

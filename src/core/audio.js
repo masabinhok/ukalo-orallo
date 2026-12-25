@@ -1,65 +1,100 @@
 import { VEHICLES } from '../vehicle/tuning.js';
 
-/** All sound is synthesised with Web Audio, so there are no audio files to load or credit. */
+// Firing strokes per second of each engine recording. A four-stroke single fires every second turn,
+// so 12/s is a 1,440 rpm idle and 75/s is 9,000 rpm.
+const LAYERS = [12, 19, 30, 47, 72];
+
+/** Band-pass resonance (RBJ biquad), run over a looped buffer until it has settled. */
+function resonate(input, out, rate, hz, q, gain) {
+  const w = (2 * Math.PI * hz) / rate, a = Math.sin(w) / (2 * q), k = 1 / (1 + a), c = -2 * Math.cos(w);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  const n = input.length, warm = n >> 2;
+  for (let i = -warm; i < n; i++) {
+    const x = input[(i + n) % n], y = (a * x - a * x2 - c * y1 - (1 - a) * y2) * k;
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+    if (i >= 0) out[i] += y * gain;
+  }
+}
+
+/** One seamless loop of exhaust strokes: a pressure pulse and its echo in the pipe, ringing in the exhaust and frame. */
+function engineLoop(ctx, fires, tone, load) {
+  const rate = ctx.sampleRate, strokes = Math.max(16, Math.round(fires * 1.6)), n = Math.round((strokes / fires) * rate);
+  const pulses = new Float32Array(n), body = new Float32Array(n);
+  for (let s = 0; s < strokes; s++) {
+    const at = (s / fires) * rate + (Math.random() - 0.5) * 0.03 * (rate / fires);
+    const force = 0.86 + Math.random() * 0.28, tau = rate * (load ? 0.0016 : 0.0024);
+    for (const [delay, level] of [[0, 1], [0.0062 / tone, -0.55], [0.0131 / tone, 0.24]]) {
+      const start = Math.round(at + delay * rate);
+      for (let i = 0; i < tau * 9; i++) {
+        const x = i / tau, hiss = load ? (Math.random() - 0.5) * 0.5 : (Math.random() - 0.5) * 0.15;
+        pulses[(start + i + n) % n] += level * force * x * Math.exp(1 - x) * (1 + hiss);
+      }
+    }
+  }
+  for (const [hz, q, gain] of [[88, 1.4, 1.5], [172, 2.2, 1.1], [365, 2.6, load ? 0.8 : 0.4], [790, 2, load ? 0.45 : 0.12], [1650, 1.5, load ? 0.2 : 0.03]]) resonate(pulses, body, rate, hz * tone, q, gain);
+  let power = 0;
+  for (const v of body) power += v * v;
+  const scale = 0.2 / Math.sqrt(power / n), buffer = ctx.createBuffer(1, n, rate), out = buffer.getChannelData(0);
+  for (let i = 0; i < n; i++) out[i] = Math.tanh(body[i] * scale * 1.6) / 1.6;
+  return buffer;
+}
+
+/** All sound is synthesised, so there are no audio files to load or credit. */
 export class GameAudio {
-  constructor(volume) {
-    this.volume = volume;
+  constructor(settings) {
+    this.settings = settings; // volume, engineVolume, worldVolume: 0..1
     this.muted = false;
   }
 
   /** Browsers only allow sound after a click or key press. */
   unlock() {
     if (this.ctx) { this.ctx.resume(); return; }
-    const Ctx = window.AudioContext;
-    if (!Ctx) return;
-    const ctx = (this.ctx = new Ctx());
+    if (!window.AudioContext) return;
+    const ctx = (this.ctx = new AudioContext());
+    const gain = (to, v = 1) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : this.volume;
-    const limiter = ctx.createDynamicsCompressor();
-    this.master.connect(limiter).connect(ctx.destination);
-    this.ride = ctx.createGain(); // everything that stops while paused
-    this.ride.gain.value = 0;
-    this.ride.connect(this.master);
-    this.#engine();
-    this.wind = this.#noise('bandpass', 420, 0.5);
+    this.master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
+    this.ride = gain(this.master, 0); // everything that stops while paused
+    this.engineBus = gain(this.ride);
+    this.world = gain(this.ride);
+    // The exhaust is behind and below: soften it, and let a little ring off the valley walls.
+    this.muffler = ctx.createBiquadFilter();
+    this.muffler.type = 'lowpass';
+    this.muffler.Q.value = 0.5;
+    this.muffler.connect(this.engineBus);
+    const echo = ctx.createDelay(1), feed = gain(echo, 0.16), dull = ctx.createBiquadFilter();
+    echo.delayTime.value = 0.27;
+    dull.type = 'lowpass';
+    dull.frequency.value = 700;
+    this.muffler.connect(feed);
+    echo.connect(dull).connect(this.engineBus);
+    this.wind = this.#noise('lowpass', 420, 0.4);
     this.gusts = this.#noise('bandpass', 240, 0.8);
-    this.tyres = this.#noise('lowpass', 520, 0.4);
-    this.skid = this.#noise('bandpass', 1500, 0.7);
+    this.tyres = this.#noise('bandpass', 300, 0.5);
+    this.skid = this.#noise('bandpass', 900, 0.6);
     this.bellTimer = 2;
+    this.applyVolume();
+    if (this.riding) this.setRiding(true);
   }
 
-  /** One-cylinder engine: a low pulse train, shaped and filtered by the throttle. */
-  #engine() {
-    const { ctx } = this, mix = ctx.createGain();
-    this.oscillators = [['sawtooth', 1, 0.5], ['square', 0.5, 0.34], ['sawtooth', 2.01, 0.16]].map(([type, ratio, level]) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = type;
-      g.gain.value = level;
-      o.connect(g).connect(mix);
-      o.start();
-      return { o, ratio };
-    });
-    // The beat of single firing strokes
-    this.beat = ctx.createOscillator();
-    const depth = ctx.createGain(), am = ctx.createGain();
-    depth.gain.value = 0.45;
-    am.gain.value = 0.6;
-    this.beat.connect(depth).connect(am.gain);
-    this.beat.start();
-    const shaper = ctx.createWaveShaper();
-    shaper.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.6));
-    this.engineFilter = ctx.createBiquadFilter();
-    this.engineFilter.type = 'lowpass';
-    this.engineFilter.Q.value = 1.1;
-    this.engineGain = ctx.createGain();
-    this.engineGain.gain.value = 0;
-    mix.connect(am).connect(shaper).connect(this.engineFilter).connect(this.engineGain).connect(this.ride);
+  #setEngine(id) {
+    for (const l of this.layers ?? []) { l.src.stop(); l.src.disconnect(); l.gain.disconnect(); }
+    this.engineId = id;
+    this.layers = LAYERS.flatMap((fires) => [true, false].map((load) => {
+      const src = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+      src.buffer = engineLoop(this.ctx, fires, VEHICLES[id].tone, load);
+      src.loop = true;
+      gain.gain.value = 0;
+      src.connect(gain).connect(this.muffler);
+      src.start();
+      return { src, gain, fires, load };
+    }));
   }
 
   #noise(type, frequency, q) {
     const { ctx } = this;
     if (!this.noiseBuffer) {
-      this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+      this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
       const d = this.noiseBuffer.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
@@ -70,40 +105,54 @@ export class GameAudio {
     filter.frequency.value = frequency;
     filter.Q.value = q;
     gain.gain.value = 0;
-    src.connect(filter).connect(gain).connect(this.ride);
-    src.start(0, Math.random());
+    src.connect(filter).connect(gain).connect(this.world);
+    src.start(0, Math.random() * 2);
     return { filter, gain };
   }
 
-  setVolume(v) { this.volume = v; this.#applyVolume(); }
-  toggleMute() { this.muted = !this.muted; this.#applyVolume(); return this.muted; }
-  #applyVolume() { this.master?.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.03); }
+  applyVolume() {
+    if (!this.ctx) return;
+    const { volume, engineVolume, worldVolume } = this.settings, t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(this.muted ? 0 : volume, t, 0.03);
+    this.engineBus.gain.setTargetAtTime(engineVolume, t, 0.03);
+    this.world.gain.setTargetAtTime(worldVolume, t, 0.03);
+  }
+  toggleMute() { this.muted = !this.muted; this.applyVolume(); return this.muted; }
 
-  setRiding(on) { this.ride?.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.12); }
+  setRiding(on) { this.riding = on; this.ride?.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.12); }
 
   update(dt, vehicle, vehicleId, shrineDistance) {
     if (!this.ctx) return;
+    if (this.engineId !== vehicleId) this.#setEngine(vehicleId);
     const now = this.ctx.currentTime, t = VEHICLES[vehicleId], set = (p, v, k = 0.05) => p.setTargetAtTime(v, now, k);
-    const hz = t.idleHz + (t.revHz - t.idleHz) * vehicle.rev;
-    for (const { o, ratio } of this.oscillators) set(o.frequency, hz * ratio * t.tone);
-    set(this.beat.frequency, hz * 0.5);
-    set(this.engineFilter.frequency, 260 + 900 * vehicle.rev + 1300 * vehicle.throttle);
-    set(this.engineGain.gain, 0.085 + 0.07 * vehicle.rev + 0.1 * vehicle.throttle);
+    const fires = t.idleHz + (t.revHz - t.idleHz) * vehicle.rev, load = Math.min(1, vehicle.throttle * 1.1);
+    // Blend the two recordings around the present speed, each bent to the exact pitch.
+    const at = Math.log(fires);
+    for (const l of this.layers) {
+      const i = LAYERS.indexOf(l.fires), c = Math.log(l.fires);
+      const lo = i ? Math.log(LAYERS[i - 1]) : -Infinity, hi = i < LAYERS.length - 1 ? Math.log(LAYERS[i + 1]) : Infinity;
+      const w = at < c ? (lo === -Infinity ? 1 : Math.max(0, (at - lo) / (c - lo))) : hi === Infinity ? 1 : Math.max(0, (hi - at) / (hi - c));
+      set(l.gain.gain, Math.sqrt(w) * Math.sqrt(l.load ? load : 1 - load), 0.04);
+      set(l.src.playbackRate, fires / l.fires, 0.03);
+    }
+    set(this.muffler.frequency, 520 + 700 * vehicle.rev + 1500 * load);
+    set(this.engineBus.gain, this.settings.engineVolume * (0.42 + 0.2 * vehicle.rev + 0.3 * load));
+
     const s = Math.abs(vehicle.speed) / 28;
-    set(this.wind.gain.gain, 0.32 * s * s);
-    set(this.wind.filter.frequency, 380 + 700 * s);
+    set(this.wind.gain.gain, 0.5 * s ** 1.7);
+    set(this.wind.filter.frequency, 260 + 900 * s);
     set(this.gusts.gain.gain, 0.035 + 0.025 * Math.sin(now * 0.43) * Math.sin(now * 0.17), 0.3);
-    const rough = { road: 0.6, dirt: 0.9, gravel: 1.3, water: 1.5, air: 0 }[vehicle.surface];
-    set(this.tyres.gain.gain, Math.min(s * 1.6, 1) * 0.2 * rough);
-    set(this.tyres.filter.frequency, vehicle.surface === 'water' ? 1500 : 420 + 500 * s);
-    set(this.skid.gain.gain, vehicle.grounded ? Math.min(vehicle.slip / 6, 1) * 0.16 : 0);
+    const rough = { road: 0.7, dirt: 1, gravel: 1.5, water: 1.6, air: 0 }[vehicle.surface];
+    set(this.tyres.gain.gain, Math.min(s * 2, 1) * 0.34 * rough);
+    set(this.tyres.filter.frequency, vehicle.surface === 'water' ? 1300 : 220 + 420 * s);
+    set(this.skid.gain.gain, vehicle.grounded ? Math.min(vehicle.slip / 5, 1) * 0.3 : 0);
     if (vehicle.landing > 0.15) this.#thud(vehicle.landing * 0.6);
     else if (vehicle.impact > 2.5) this.#thud(Math.min(vehicle.impact / 14, 1));
     // Small wind bells hang on every chorten.
     this.bellTimer -= dt;
     if (this.bellTimer < 0) {
-      if (shrineDistance < 60) this.tone([1568, 1760, 2093, 2349][Math.floor(Math.random() * 4)], 2.4, 0.05 * (1 - shrineDistance / 60), 'sine', this.ride);
-      this.bellTimer = 0.35 + Math.random() * 1.6;
+      if (shrineDistance < 60) this.tone([1568, 1760, 2093, 2349][Math.floor(Math.random() * 4)], 2.4, 0.03 * (1 - shrineDistance / 60), 'sine', this.world);
+      this.bellTimer = 0.6 + Math.random() * 2.2;
     }
   }
 
@@ -129,13 +178,14 @@ export class GameAudio {
     o.frequency.exponentialRampToValueAtTime(38, now + 0.18);
     g.gain.setValueAtTime(level * 0.8, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(this.world);
     o.start(now);
     o.stop(now + 0.25);
   }
 
-  countdown() { this.tone(440, 0.18, 0.2, 'triangle'); }
-  go() { this.tone(880, 0.5, 0.24, 'triangle'); }
-  checkpoint() { this.tone(659, 0.5, 0.16); this.tone(988, 0.8, 0.16, 'sine', this.master, 0.09); }
-  finish() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 1.1, 0.15, 'triangle', this.master, i * 0.12)); }
+  select() { this.tone(520, 0.07, 0.05, 'sine'); }
+  countdown() { this.tone(392, 0.16, 0.12); }
+  go() { this.tone(784, 0.5, 0.15); }
+  checkpoint() { this.tone(659, 0.4, 0.1); this.tone(988, 0.7, 0.1, 'sine', this.master, 0.09); }
+  finish() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 1.1, 0.1, 'sine', this.master, i * 0.12)); }
 }

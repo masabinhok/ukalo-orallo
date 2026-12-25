@@ -3,7 +3,7 @@ import { GameAudio } from './core/audio.js';
 import { loadSettings, saveSettings } from './core/storage.js';
 import { createAutopilot } from './race/autopilot.js';
 import { VEHICLES } from './vehicle/tuning.js';
-import { QUALITY } from './core/quality.js';
+import { QUALITY, suggestQuality } from './core/quality.js';
 import { Shell } from './ui/shell.js';
 import './ui/style.css';
 
@@ -13,18 +13,31 @@ const settings = loadSettings();
 const LEVEL_IDS = ['mustang', 'practice'];
 for (const [k, valid] of [['quality', Object.keys(QUALITY)], ['vehicle', Object.keys(VEHICLES)], ['level', LEVEL_IDS]]) {
   if (valid.includes(query.get(k))) settings[k] = query.get(k);
-  if (!valid.includes(settings[k])) settings[k] = { quality: 'medium', vehicle: 'motorbike', level: 'mustang' }[k];
+  if (!valid.includes(settings[k])) settings[k] = { quality: suggestQuality(), vehicle: 'motorbike', level: 'mustang' }[k];
 }
 
+// `?adaptive=0` keeps the full resolution, so automated screenshots are comparable.
+if (query.get('adaptive') === '0') settings.steadyFps = false;
+
 const ui = document.querySelector('#ui');
-const audio = new GameAudio(settings.volume);
+const audio = new GameAudio(settings);
 let game, busy = false;
 
 const shell = new Shell(ui, settings, {
-  sound: () => audio.unlock(),
-  volume: (v) => { audio.setVolume(v); saveSettings(settings); },
+  sound: () => { audio.unlock(); audio.select(); },
+  /** A setting that takes effect at once. */
+  changed(name) {
+    if (/volume/i.test(name)) audio.applyVolume();
+    if (name === 'steadyFps') game.engine.steady = settings.steadyFps;
+    saveSettings(settings);
+  },
+  level: () => game.level,
+  chip: () => {
+    const gl = game.engine.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+    return (/ANGLE \([^,]*, ([^,]*)/.exec(name)?.[1] ?? name).replace(/^ANGLE Metal Renderer: |\/PCIe.*|\(0x.*|Direct3D.*/g, '').trim();
+  },
   isTrial: () => !!game.race,
-  screen: () => {},
   reload: () => location.reload(),
   start: (mode) => { shell.hide(); game.start(mode); },
   resume: () => game.setState('riding'),
@@ -45,10 +58,7 @@ const shell = new Shell(ui, settings, {
         if (name === 'quality') await game.setQuality(value);
         else { await game.loadLevel(value); await game.setVehicle(settings.vehicle); }
         if (!game.riding) game.showcase();
-        const { returnTo } = shell;
-        shell.show(from);
-        shell.returnTo = returnTo;
-        shell.el.querySelector(`input[name="${name}"]:checked`)?.focus({ preventScroll: true });
+        shell.show(from, null, `input[name="${name}"]:checked`);
       }
       if (!game.riding) game.showcase();
       shell.refreshSetup();
@@ -74,6 +84,7 @@ try {
   await new Promise((r) => setTimeout(r, 30));
   game = new Game(document.querySelector('#view'), ui, settings);
   window.__game = game;
+  window.__audio = audio;
   await game.loadLevel(settings.level);
   await game.setVehicle(settings.vehicle);
 
@@ -88,7 +99,12 @@ try {
   game.on('race', (event) => { if (event === 'go') audio.go(); else if (event === 'checkpoint') audio.checkpoint(); else audio.finish(); });
   game.on('finish', (race) => { setTimeout(() => { if (game.state === 'finished') shell.show('results', race); }, 1100); });
   game.on('mute', () => game.hud.toast(audio.toggleMute() ? 'Sound off' : 'Sound on'));
-  game.on('menu', (a) => (a === 'press' ? shell.press() : shell.move(a === 'down' ? 1 : -1)));
+  game.on('menu', (a) => {
+    if (a === 'press') shell.press();
+    else if (a === 'back') shell.back();
+    else if (a === 'left' || a === 'right') shell.adjust(a === 'right' ? 1 : -1);
+    else shell.move(a === 'down' ? 1 : -1);
+  });
   game.on('frame', (dt) => {
     if (frames++ > 1) window.__ready = true;
     if (frames % 20 === 0) near = shrineDistance();

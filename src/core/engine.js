@@ -31,6 +31,9 @@ export class Engine {
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.25, 7000);
     this.farCamera = new THREE.PerspectiveCamera(60, 1, 1, 6000);
     this.exposure = 1;
+    this.steady = true;
+    this.scale = 1;
+    this.pace = { time: 0, frames: 0, calm: 0, ceiling: 1 };
     this.setQuality(qualityName);
     addEventListener('resize', () => this.resize());
   }
@@ -38,6 +41,8 @@ export class Engine {
   setQuality(name) {
     this.quality = { name, ...(QUALITY[name] ?? QUALITY.medium) };
     this.composer?.dispose();
+    this.scale = 1;
+    this.pace.ceiling = 1;
     this.#buildComposer();
     this.resize();
   }
@@ -70,17 +75,42 @@ export class Engine {
       new VignetteEffect({ offset: 0.28, darkness: 0.42 }),
     );
     composer.addPass(new EffectPass(camera, ...effects));
-    composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.HIGH })));
+    composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset[quality.smaa] })));
     this.composer = composer;
   }
 
   resize() {
     const w = innerWidth, h = innerHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio * (this.quality.name === 'low' ? 0.85 : 1), this.quality.pixelRatio));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio * (this.quality.name === 'low' ? 0.85 : 1), this.quality.pixelRatio) * this.scale);
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.onResize?.();
+  }
+
+  /**
+   * Holds the frame rate by drawing fewer pixels when the graphics chip falls behind. Steps are
+   * coarse and rare because each one reallocates the buffers.
+   */
+  keepPace(dt) {
+    const p = this.pace;
+    if (!this.steady) { if (this.scale !== 1) { this.scale = 1; this.resize(); } return; }
+    if (dt > 0.09) return; // a hitch or a hidden tab says nothing about the chip
+    p.time += dt;
+    p.frames++;
+    if (p.time < 1) return;
+    const ms = (p.time / p.frames) * 1000;
+    p.time = p.frames = 0;
+    if (ms > 18.5 && this.scale > 0.6) {
+      p.ceiling = this.scale - 0.1; // do not climb back to a size that was too slow
+      this.scale = Math.max(0.6, this.scale - (ms > 25 ? 0.2 : 0.1));
+      p.calm = 0;
+      this.resize();
+    } else if (ms < 17.2 && this.scale + 0.1 <= p.ceiling + 1e-3 && ++p.calm > 5) {
+      this.scale += 0.1;
+      p.calm = 0;
+      this.resize();
+    }
   }
 
   render(dt) {

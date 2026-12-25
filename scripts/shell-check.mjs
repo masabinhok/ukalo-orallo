@@ -1,27 +1,36 @@
 // Walks through every menu of the built game with real clicks and keys, with screenshots.
-// Usage: node scripts/shell-check.mjs <output folder>
+// Usage: node scripts/shell-check.mjs <output folder> [menus|ride]   (both halves when left out)
 import { openGame, shot, assertClean } from './lib-browser.mjs';
 
-const dir = process.argv[2] ?? 'docs/screenshots';
+const [dir = 'docs/screenshots', part] = process.argv.slice(2);
 const { page, errors, close } = await openGame({ query: '?level=practice&quality=low' });
 const check = (ok, what) => { if (!ok) throw new Error(`failed: ${what}`); console.log('ok', what); };
 const state = () => page.evaluate(() => window.__game.state);
-const click = (name) => page.getByRole('button', { name, exact: true }).click({ timeout: 60000 });
-page.setDefaultTimeout(120000);
+const click = (name) => page.getByRole('button', { name, exact: true }).click();
+page.setDefaultTimeout(25000);
 try {
-  await page.waitForFunction(() => window.__ready);
+  await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
   await page.getByRole('heading', { level: 1 }).waitFor();
   await shot(page, `${dir}/menu-title.jpg`);
-  await click('Controls');
-  await shot(page, `${dir}/menu-controls.jpg`);
-  await page.keyboard.press('Escape');
+  if (part !== 'ride') {
   await click('Settings');
-  await page.locator('#volume').fill('40');
-  check(await page.evaluate(() => JSON.parse(localStorage.getItem('ukalo.settings')).volume === 0.4), 'volume is saved');
   await shot(page, `${dir}/menu-settings.jpg`);
-  await click('Done');
+  await click('Keys');
+  await page.locator('[data-value=throttle]').click();
+  await page.keyboard.press('KeyE');
+  await page.locator('[data-value=brake]').click();
+  await page.keyboard.press('KeyE'); // taken: the two actions trade keys
+  check(await page.evaluate(() => { const { keys } = JSON.parse(localStorage.getItem('ukalo.settings')); return keys.brake === 'KeyE' && keys.throttle === 'KeyS'; }), 'keys can be changed and never clash');
+  await shot(page, `${dir}/menu-keys.jpg`);
+  await click('Reset all keys');
+  await click('Sound');
+  await page.locator('[name=volume]').fill('40');
+  check(await page.evaluate(() => JSON.parse(localStorage.getItem('ukalo.settings')).volume === 0.4), 'volume is saved');
+  await page.keyboard.press('Escape');
+  }
+  if (part !== 'menus') {
   await click('Time trial');
-  await page.getByText('Scooter', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Scooter' }).check();
   await page.waitForFunction(() => window.__game.vehicleId === 'scooter');
   check(true, 'vehicle can be switched');
   await page.waitForTimeout(800);
@@ -39,10 +48,11 @@ try {
   check(t === await page.evaluate(() => window.__game.race.time), 'the clock stops while paused');
   await shot(page, `${dir}/menu-pause.jpg`);
   await click('Settings');
-  await page.getByText('Medium', { exact: true }).click();
+  await click('Graphics');
+  await page.getByRole('radio', { name: 'Medium' }).check();
   await page.waitForFunction(() => window.__game.engine.quality.name === 'medium' && window.__game.level && document.querySelector('input[value=medium]'));
   check(await page.evaluate(() => window.__game.state === 'paused' && window.__game.race.state === 'running'), 'graphics change keeps the paused race');
-  await click('Done');
+  await click('Back');
   await click('Resume');
   check(await state() === 'riding', 'resume');
   await page.evaluate(async () => {
@@ -58,13 +68,14 @@ try {
     g.frozen = false;
     return path.length;
   });
-  await page.getByText('Checkpoint times').waitFor();
+  await page.getByRole('button', { name: 'Ride again' }).waitFor();
   await shot(page, `${dir}/menu-results.jpg`);
   await click('Ride again');
   await page.waitForFunction(() => window.__game.race?.state === 'running' || window.__game.race?.state === 'countdown');
   await page.keyboard.press('Escape');
   await click('Quit to title');
   check(await state() === 'idle', 'quit to title');
+  }
   assertClean(errors);
 } catch (e) {
   console.error(e.message, errors.slice(0, 4).join('\n').slice(0, 2500));

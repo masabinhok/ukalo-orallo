@@ -21,7 +21,8 @@ export class Game {
     this.settings = settings;
     this.engine = new Engine(canvas, settings.quality);
     this.engine.onResize = () => this.level?.env.refresh();
-    this.input = new Input();
+    this.input = new Input(settings);
+    this.engine.steady = settings.steadyFps;
     this.hud = new Hud(ui);
     this.hud.visible = false;
     this.camera = new ChaseCamera(this.engine.camera);
@@ -106,7 +107,7 @@ export class Game {
     const eye = new THREE.Vector3(), side = new THREE.Vector3();
     this.cinematic = (cam, dt, game) => {
       t += dt;
-      const p = game.pose.position, yaw = game.vehicleYaw + (this.level.showcase?.view ?? 2.5) + Math.sin(t * 0.09) * 0.32;
+      const p = game.pose.position, yaw = game.vehicleYaw + (this.level.showcase?.view ?? 2.5) + Math.sin(t * 0.12) * 0.4;
       const d = 5.2;
       eye.set(p.x + Math.sin(yaw) * d, 0, p.z + Math.cos(yaw) * d);
       eye.y = Math.max(p.y + 1.25 + Math.sin(t * 0.07) * 0.2, game.level.terrain.heightAt(eye.x, eye.z) + 0.5);
@@ -137,6 +138,7 @@ export class Game {
     this.mode = mode;
     this.cinematic = null;
     this.camera.first = true;
+    this.camera.sweep();
     this.race = mode === 'trial'
       ? new Race({ level: this.level.id, vehicle: this.vehicleId, gates: this.level.gates, laps: this.level.laps })
       : null;
@@ -177,7 +179,7 @@ export class Game {
       else if (this.state === 'paused') this.setState('riding');
     }
     if (name === 'mute') this.emit('mute');
-    if (['up', 'down', 'press'].includes(name) && this.state !== 'riding') this.emit('menu', name);
+    if (['up', 'down', 'left', 'right', 'press', 'back'].includes(name) && this.state !== 'riding') this.emit('menu', name);
     if (this.state !== 'riding') return;
     if (name === 'camera') this.camera.toggle();
     if (name === 'reset') this.recover();
@@ -192,6 +194,7 @@ export class Game {
     const input = this.input.poll();
     const waiting = this.race?.state === 'countdown' || this.state !== 'riding';
     const v = this.vehicle;
+    v.response = this.settings.steering;
     v.step(dt, waiting ? this.#waitingInput() : input);
     if (waiting && this.race?.state === 'countdown') v.rev = Math.max(v.rev, input.throttle * 0.6);
     if (this.state === 'riding' && this.race) {
@@ -221,12 +224,13 @@ export class Game {
       this.input.poll(); // keeps gamepad menus alive while the physics stands still
       alpha = this.alpha ?? 1;
     }
+    camera.motion = this.settings.cameraMotion ? 1 : 0;
     visual.update(vehicle, alpha, dt);
     this.pose.position.copy(visual.root.position);
     this.pose.quaternion.copy(visual.root.quaternion);
     if (this.cinematic) this.cinematic(engine.camera, dt, this);
     else {
-      camera.update(dt, { ...this.pose, speed: vehicle.speed, lean: vehicle.lean, head: visual.head, impact: vehicle.impact },
+      camera.update(dt, { ...this.pose, speed: vehicle.speed, lean: vehicle.lean, head: visual.head, impact: vehicle.impact, surface: vehicle.surface },
         (x, z) => level.terrain.heightAt(x, z), (from, to) => this.#freePath(from, to));
     }
     visual.setHelmetView?.(camera.mode === 'helmet' && !this.cinematic);
@@ -235,6 +239,7 @@ export class Game {
     level.env.update(dt);
     if (this.hud.el.hidden === false) this.hud.update({ vehicle, race: this.race, yaw: this.vehicleYaw });
     this.emit('frame', dt);
+    engine.keepPace(dt);
     engine.render(dt);
   }
 

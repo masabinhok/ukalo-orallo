@@ -35,9 +35,10 @@ export class ChaseCamera {
     if (this.mode === 'helmet') {
       camera.position.copy(head);
       this.look.copy(head).addScaledVector(fwd, 10);
+      this.look.y -= 3; // low enough to see the handlebars
       camera.up.set(Math.sin(-lean * 0.45) * Math.cos(yaw), 1, Math.sin(lean * 0.45) * Math.sin(yaw));
       camera.lookAt(this.look);
-      camera.fov += (74 + s * 14 - camera.fov) * (this.first ? 1 : damp(4, dt));
+      camera.fov += (80 + s * 10 - camera.fov) * (this.first ? 1 : damp(4, dt));
     } else {
       this.yaw += wrap(yaw - this.yaw) * (this.first ? 1 : damp(3.2 + s * 3, dt));
       // Follow height a little late, so bumps move the bike and not the whole picture.

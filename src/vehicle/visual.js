@@ -57,7 +57,7 @@ export class VehicleVisual {
     if (this.brakeLight) this.brakeLight.emissiveIntensity = vehicle.braking ? 6 : 0.8;
     this.root.updateMatrixWorld(true);
     for (const arm of this.arms) this.#pose(arm);
-    this.head.set(0, 0.03, 0.12).applyMatrix4(this.headNode.matrixWorld);
+    this.head.set(0, 0.05, -0.14).applyMatrix4(this.headNode.matrixWorld);
   }
 
   /** Two-bone reach: shoulder to handlebar grip, elbow out and down. */

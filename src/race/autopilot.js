@@ -1,0 +1,39 @@
+/**
+ * Follows the level path with plain throttle/brake/steer input, like a careful rider.
+ * Used by the automated play-through (`?autopilot`).
+ */
+export function createAutopilot(game, { pace = 0.8 } = {}) {
+  let index = 0;
+  return () => {
+    const { vehicle, level } = game;
+    const { path, closed } = level, n = path.length;
+    const at = (i) => path[closed ? ((i % n) + n) % n : Math.min(n - 1, Math.max(0, i))];
+    const p = vehicle.position;
+    const near = (i) => Math.hypot(at(i)[0] - p.x, at(i)[1] - p.z);
+    if (near(index) > 40) {
+      let best = Infinity;
+      for (let i = 0; i < n; i++) if (near(i) < best) { best = near(i); index = i; }
+    }
+    while (near(index + 1) <= near(index) && (closed || index < n - 1)) index++;
+    if (closed) index %= n;
+
+    const spacing = Math.hypot(at(index + 1)[0] - at(index)[0], at(index + 1)[1] - at(index)[1]) || 4;
+    const speed = Math.max(vehicle.speed, 0);
+    const heading = (i) => Math.atan2(at(i + 1)[0] - at(i)[0], at(i + 1)[1] - at(i)[1]);
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+    const aim = at(index + Math.max(1, Math.round((4 + speed * 0.5) / spacing)));
+    const f = { x: 2 * (vehicle.rotation.x * vehicle.rotation.z + vehicle.rotation.w * vehicle.rotation.y), z: 1 - 2 * (vehicle.rotation.x ** 2 + vehicle.rotation.y ** 2) };
+    const error = wrap(Math.atan2(aim[0] - p.x, aim[1] - p.z) - Math.atan2(f.x, f.z));
+
+    // Slow down early enough for the tightest bend within braking distance.
+    let limit = vehicle.t.topSpeed;
+    const horizon = Math.ceil((10 + speed * speed * 0.12) / spacing);
+    for (let i = 1; i <= horizon; i++) {
+      const bend = Math.abs(wrap(heading(index + i + 1) - heading(index + i - 1))) / (2 * spacing);
+      const corner = Math.sqrt((vehicle.t.grip.dirt * 9.81 * pace) / Math.max(bend, 1e-3));
+      limit = Math.min(limit, Math.sqrt(corner ** 2 + 2 * 4 * Math.max(0, (i - 2) * spacing)));
+    }
+    return { throttle: speed < limit ? 1 : 0, brake: speed > limit * 1.12 ? 1 : 0, steer: Math.max(-1, Math.min(1, error * 3.2)), drift: false };
+  };
+}

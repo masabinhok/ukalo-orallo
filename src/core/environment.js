@@ -123,9 +123,10 @@ export class Environment {
    * @param {object} [o]
    * @param {(shader) => void} [o.extend]  extra shader edits; runs before the shared ones
    * @param {string} [o.key]               program cache key; needed with `extend`
+   * @param {boolean} [o.matt]             very rough surface: its sky reflection is taken from the ambient light
    * @param {boolean} [o.backdrop]         material lives in the 1:20 backdrop scene
    */
-  patch(material, { extend, key = 'std', backdrop = false } = {}) {
+  patch(material, { extend, key = 'std', backdrop = false, matt = backdrop } = {}) {
     if (material.userData.patched) return material;
     material.userData.patched = true;
     const lit = !!material.isMeshStandardMaterial;
@@ -146,6 +147,8 @@ export class Environment {
         const lights = THREE.ShaderChunk.lights_fragment_begin.replaceAll(
           /getDirectionalLightInfo\((.*?)directLight \);/g, '$& directLight.color *= terrainLight.r;',
         );
+        // Two texture lookups per pixel less; at this roughness both give the same soft light.
+        if (matt) f = f.replace('#include <lights_fragment_maps>', MATT_MAPS);
         f = f
           .replace('#include <lights_fragment_begin>', `
             vec2 terrainLight = ${backdrop ? 'vec2( 1.0 )' : 'sampleTerrainLight( vWorld )'};
@@ -156,7 +159,7 @@ export class Environment {
       }
       shader.fragmentShader = f;
     };
-    material.customProgramCacheKey = () => `ukalo-${key}-${backdrop}`;
+    material.customProgramCacheKey = () => `ukalo-${key}-${backdrop}-${matt}`;
     return material;
   }
 
@@ -198,6 +201,10 @@ export class Environment {
     this.background.dispose();
   }
 }
+
+const SKY_REFLECTION = 'vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );';
+if (!THREE.ShaderChunk.lights_fragment_maps.includes(SKY_REFLECTION)) throw new Error('This three.js version words the sky reflection differently.');
+const MATT_MAPS = THREE.ShaderChunk.lights_fragment_maps.replace(SKY_REFLECTION, 'vec3 iblRadiance = irradiance * RECIPROCAL_PI;');
 
 const HAZE_PARS = /* glsl */`
   varying vec3 vWorld;

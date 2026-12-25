@@ -133,7 +133,7 @@ export class Terrain {
     this.canopy = { value: new THREE.Vector2(...CANOPY) };
     this.material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     env.patch(this.material, {
-      key: `terrain-${look.key}`,
+      key: `terrain-${look.key}`, matt: true,
       extend: (shader) => {
         Object.assign(shader.uniforms, {
           uHeight: { value: this.textures[0] }, uMasks: { value: this.textures[1] },

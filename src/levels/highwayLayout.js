@@ -88,11 +88,11 @@ export function layoutHighway(terrain, { path, pathStep, pads, fort, homes }) {
     });
     // Outside of bends: a low parapet in short lengths. Straights: painted guard stones.
     const outside = (i) => edge(i) && -side * bend[i] > 0.018;
-    runs((i) => outside(i) && i % 5 !== 0, 2, (from, to) => {
-      const [a, b, h] = [side * 5.0, side * 5.42, 0.78];
-      strip(from, to, 'paint', () => [a, 0], () => [a, h], -side);
-      strip(from, to, 'concrete', () => [a, h], () => [b, h], 'up');
-      strip(from, to, 'stone', () => [b, h], () => [b, 0], side);
+    runs((i) => outside(i) && i % 7 !== 0, 2, (from, to) => {
+      const [a, b] = [side * 5.0, side * 5.42], h = (i) => (i === from || i === to ? 0 : 0.78); // sloping ends
+      strip(from, to, 'stone', () => [a, 0], (i) => [a, h(i)], -side);
+      strip(from, to, 'concrete', (i) => [a, h(i)], (i) => [b, h(i)], 'up');
+      strip(from, to, 'stone', (i) => [b, h(i)], () => [b, 0], side);
       for (let i = from; i < to; i++) {
         const p = beside(i, side * 5.2), q = beside(i + 1, side * 5.2);
         colliders.push({ shape: [0.21, 0.6, Math.hypot(q.x - p.x, q.z - p.z) / 2], x: (p.x + q.x) / 2, y: level[i] + 0.4, z: (p.z + q.z) / 2, yaw: Math.atan2(q.x - p.x, q.z - p.z) });

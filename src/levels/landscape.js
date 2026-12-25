@@ -59,10 +59,11 @@ export async function loadLandscape(engine, id, { hdri, look, sky, props: file }
     light[k * 4 + 3] = nz * l + 127.5;
   }
   const terrain = await Terrain.create(env, { n, cell, heights, masks: interleave(maskBytes, n, 4), light }, look);
+  terrain.lods.forEach((l) => { l.renderOrder = 1; }); // after the props, which hide much of it
   engine.scene.add(terrain.group);
 
   const f = data.far;
-  const backdrop = await createBackdrop(env, { n: f.n, cell: f.cell, heights: unpackHeights(farBytes, f.n, f.heightScale, f.offset), light: farBytes.subarray(f.n * f.n * 2) }, look);
+  const backdrop = await createBackdrop(env, { n: f.n, cell: f.cell, heights: unpackHeights(farBytes, f.n, f.heightScale, f.offset), light: farBytes.subarray(f.n * f.n * 2), inner: ((n - 1) * cell) / 2 - f.cell }, look);
   const farSun = new THREE.DirectionalLight(sky.sunColor ?? 0xfff0dc, 4.4);
   farSun.position.copy(env.sunDirection);
   engine.backdrop.add(backdrop, farSun);
@@ -78,7 +79,7 @@ export async function loadLandscape(engine, id, { hdri, look, sky, props: file }
     addProps(kinds, items, scatter, reach) {
       const parts = (g) => ['solid', 'soft'].filter((k) => g[k]).map((k) => ({ geometry: g[k], material: materials[k] }));
       const set = new InstancedProps(Object.fromEntries(Object.entries(kinds).map(([name, [maxDistance, detail, capacity, radius, lowFrom]]) => [name, {
-        maxDistance, detail, capacity, radius, ...(lowFrom && { lowFrom, low: parts(geometries[name].low) }), near: parts(geometries[name].near), far: parts(geometries[name].far),
+        maxDistance, detail, capacity, radius, ...(lowFrom && { lowFrom, low: parts(geometries[name].low).map((p) => (p.material === materials.soft ? { ...p, material: materials.distant } : p)) }), near: parts(geometries[name].near), far: parts(geometries[name].far),
       }])), { scale: engine.quality.viewScale, reach });
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
       const place = (i) => {
@@ -110,6 +111,7 @@ export async function loadLandscape(engine, id, { hdri, look, sky, props: file }
       for (const g of Object.values(geometries)) for (const l of Object.values(g)) for (const x of Object.values(l)) x.dispose();
       materials.solid.dispose();
       materials.soft.dispose();
+      materials.distant.dispose();
       for (const p of props) { engine.scene.remove(p.group); p.dispose(); }
       terrain.dispose();
       env.dispose();

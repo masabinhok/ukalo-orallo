@@ -1,4 +1,13 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/** One geometry that shows `shown` on screen and draws the simpler `cast` into the shadow maps. */
+function withShadowShape(shown, cast) {
+  const g = mergeGeometries([shown, cast]), split = shown.index.count;
+  g.setDrawRange(0, split);
+  g.userData.shadowRange = [split, cast.index.count];
+  return g;
+}
 
 /**
  * Instanced props with distance and view culling.
@@ -21,6 +30,7 @@ export class InstancedProps {
     this.fillCells = Math.ceil((reach * scale) / cell);
     this.started = false;
     this.kinds = new Map();
+    this.merged = [];
     this.frustum = new THREE.Frustum();
     this.sphere = new THREE.Sphere();
     this.m = new THREE.Matrix4();
@@ -31,6 +41,11 @@ export class InstancedProps {
         mesh.castShadow = shadow;
         mesh.receiveShadow = true;
         mesh.count = 0;
+        const range = geometry.userData.shadowRange;
+        if (range) {
+          mesh.onBeforeShadow = () => geometry.setDrawRange(...range);
+          mesh.onAfterShadow = () => geometry.setDrawRange(0, range[0]);
+        }
         this.group.add(mesh);
         return mesh;
       });
@@ -40,11 +55,22 @@ export class InstancedProps {
       return { meshes, matrices: meshes[0].instanceMatrix, count: 0, capacity };
     };
     for (const [name, { near, far = near, low, lowFrom = Infinity, maxDistance, capacity, detail = 0, radius }] of Object.entries(props)) {
-      const sets = detail ? [instanced(near, Math.min(capacity, 90), true), instanced(far, capacity, false)] : [instanced(near, capacity, false)];
-      if (low) sets.push(instanced(low, capacity, false));
+      // Forests cast shadows with their middle version: in a shadow nobody sees the difference.
+      const full = low ? near.map((p, i) => ({ ...p, geometry: withShadowShape(p.geometry, far[i].geometry) })) : near;
+      this.merged.push(...(low ? full.map((p) => p.geometry) : []));
+      const sets = detail ? [instanced(full, Math.min(capacity, 90), true), instanced(far, capacity, false)] : [instanced(near, capacity, false)];
+      if (low) {
+        sets.push(instanced(low, capacity, false));
+        for (const m of sets.at(-1).meshes) m.receiveShadow = false;
+      }
       this.kinds.set(name, { name, maxDistance, detail, lowFrom, radius, sets });
     }
     this.reach = Math.max(...[...this.kinds.values()].map((k) => k.maxDistance));
+    // Cells around the camera, nearest first: near things then hide far ones before those are shaded.
+    const n = Math.ceil((this.reach * scale) / cell);
+    this.rings = [];
+    for (let dz = -n; dz <= n; dz++) for (let dx = -n; dx <= n; dx++) this.rings.push([dx, dz]);
+    this.rings.sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2);
   }
 
   #cellAt(cx, cz, create) {
@@ -65,10 +91,10 @@ export class InstancedProps {
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const k of this.kinds.values()) for (const set of k.sets) set.count = 0;
     const { x: ex, y: ey, z: ez } = camera.position, { cell, sphere, frustum } = this;
-    const n = Math.ceil(this.reach / cell), ccx = Math.floor(ex / cell), ccz = Math.floor(ez / cell);
+    const ccx = Math.floor(ex / cell), ccz = Math.floor(ez / cell);
     let budget = this.started ? 2 : Infinity; // new cells per frame: filling many at once would stutter
     this.started = true;
-    for (let dz = -n; dz <= n; dz++) for (let dx = -n; dx <= n; dx++) {
+    for (const [dx, dz] of this.rings) {
       const ring = Math.max(Math.abs(dx), Math.abs(dz)), near = ring <= this.fillCells;
       const c = this.#cellAt(ccx + dx, ccz + dz, near);
       if (!c) continue;
@@ -100,6 +126,7 @@ export class InstancedProps {
   }
 
   dispose() {
+    for (const g of this.merged) g.dispose();
     for (const k of this.kinds.values()) for (const set of k.sets) for (const m of set.meshes) m.dispose();
   }
 }

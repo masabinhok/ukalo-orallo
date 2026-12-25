@@ -221,7 +221,7 @@ export async function propMaterials(env, look) {
     },
   });
   const softOptions = {
-    key: 'soft',
+    key: 'soft', matt: true,
     extend: (shader) => {
       shader.uniforms.uNoise = { value: layers.noise };
       shader.uniforms.uLeaves = { value: leafTexture() };
@@ -253,7 +253,9 @@ export async function propMaterials(env, look) {
             // Leaves painted on the crown, with holes between them. Far away the holes close,
             // so a distant forest stays dense and hides what is behind it.
             vec4 leaves = texture( uLeaves, vec3( uv * 0.62 + vCrown.y, vCrown.x > 1.5 ? 1.0 : 0.0 ) );
+            #ifndef DISTANT
             if ( leaves.a < 0.5 * smoothstep( 95.0, 45.0, length( vViewPosition ) ) ) discard;
+            #endif
             diffuseColor.rgb *= mix( 0.55, 0.3 + 1.6 * leaves.r, leaves.a );
           }`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
@@ -263,7 +265,9 @@ export async function propMaterials(env, look) {
     },
   };
   const soft = env.patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.95 }), softOptions);
-  return { solid, soft };
+  // Distant trees have no holes: with `discard` in the shader the chip cannot skip hidden pixels.
+  const distant = env.patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.95, defines: { DISTANT: '' } }), { ...softOptions, key: 'soft-distant' });
+  return { solid, soft, distant };
 }
 
 /**

@@ -6,7 +6,7 @@ import { loadLayers } from './terrain.js';
 const GREEN_HILLS = `dry = mix( mix( vec3( 0.075, 0.10, 0.035 ), vec3( 0.16, 0.155, 0.065 ), smoothstep( 0.5, 0.7, b.b ) ), dry * 0.7, smoothstep( 3300.0, 4100.0, altitude ) );`;
 
 /** The real mountains around the play area drawn at 1:20 in the backdrop scene. */
-export async function createBackdrop(env, { n, cell, heights, light }, look) {
+export async function createBackdrop(env, { n, cell, heights, light, inner }, look) {
   const s = 1 / BACKDROP_SCALE, min = -((n - 1) * cell) / 2;
   const pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), lit = new Uint8Array(n * n * 2);
   const h = (x, z) => heights[Math.min(n - 1, Math.max(0, z)) * n + Math.min(n - 1, Math.max(0, x))];
@@ -61,6 +61,9 @@ export async function createBackdrop(env, { n, cell, heights, light }, look) {
     const index = [], box = new THREE.Box3();
     for (let z = tz; z < Math.min(tz + tile, n - 1); z++) for (let x = tx; x < Math.min(tx + tile, n - 1); x++) {
       const a = z * n + x;
+      // Under the ground you ride on nothing can be seen, so nothing is drawn there.
+      const px = pos[a * 3], pz = pos[a * 3 + 2], step = cell * s;
+      if (Math.max(Math.abs(px), Math.abs(pz), Math.abs(px + step), Math.abs(pz + step)) < inner * s) continue;
       index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
       box.expandByPoint(v.fromArray(pos, a * 3));
     }

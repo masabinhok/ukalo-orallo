@@ -35,7 +35,9 @@
 | Back to the road | R | X |
 | Chase or helmet view | V | Y |
 | Pause | Esc or P | Start |
-| Sound on or off | M | |
+| Horn | H | Left stick button |
+| Map: click to set a route | M | Back |
+| Sound on or off | N | |
 
 On foot in Kathmandu:
 

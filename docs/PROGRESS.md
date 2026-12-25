@@ -46,3 +46,13 @@ Milestone 2 finished on 2026-12-25. Final frame rates at 1080p are in the README
 - [x] D. Fighting: fists, pistol, shotgun, rifle; health; opponents that take cover; police with five levels; quiet temple grounds
 - [x] E. Ten story missions, deliveries, six gang corners, shops (food, weapons, clothes, paint, room), saving; `scripts/story-check.mjs` plays all of them
 - [x] F. Day and night with lamps and lit windows, city sound, menus, checks, documents, deployment
+
+# Milestone 4: finish everything (PLAN.md section 9)
+
+- [x] A. Full-screen map with routes, horn that people and drivers react to; `scripts/map-check.mjs`
+- [ ] B. Vehicle collisions, damage, falls, repairs
+- [ ] C. Smoother feel on foot and on the bike, animated getting on and off, aim help, rumble, frame hitches
+- [ ] D. Cars, jeep, street races, enemies that flank
+- [ ] E. Better people, cows and dogs
+- [ ] F. Nagarkot, Himalayan pass, Durbar Square, larger Kathmandu
+- [ ] G. Touch controls, phone setting, all checks, README

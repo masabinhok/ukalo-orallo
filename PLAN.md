@@ -210,3 +210,41 @@ endless side jobs. Everything is kept in `localStorage`.
 
 **Performance.** The budgets in section 3e hold. Crowds use instancing with baked animation, and
 people far away think less often.
+
+## 9. Milestone 4: finish everything (2026-12-25)
+
+The owner asked for a map, a horn, vehicle collisions, a smoother feel and everything that was left.
+Approved plan; each phase is playable, checked and pushed before the next one starts.
+### A. Map and horn
+- Full-screen map on **M** (gamepad: Back): streets, you, missions, shops, gang corners, temples. Zoom, drag, and click to set a route. The game pauses while it is open.
+- Horn on **H** (gamepad: left stick button), with its own sound for each vehicle. People step aside, and drivers ahead pull over or honk back.
+- Sound on/off moves from M to **N**. All three keys can be changed in the settings.
+
+### B. Vehicle collisions
+- Today traffic follows fixed paths and does not react when hit. Struck vehicles will be shoved, spin, stop, and drive on or be abandoned.
+- Hard crashes throw you off the bike and cost health; light ones only scrape and wobble.
+- Dents, smoke and a repair price at the workshop. Crash sounds, sparks and a short camera shake. Hitting a police vehicle raises the wanted level.
+
+### C. Smoother feel
+- On foot: gentler starts, stops and turns, better jumps and landings, no sticking on kerbs and corners.
+- Getting on and off is animated, and the camera glides between walking, riding and aiming.
+- Clearer hit feedback, light gamepad aim help, gamepad rumble. I will also measure and remove frame hitches, not only average fps.
+- Calm corner braking, 0–50 in about 3.5 s and the engine sound stay as you approved them.
+
+### D. Cars, races and smarter enemies
+- Drive taxis, microbuses, trucks and a new jeep, each with its own handling. The jeep also works in Mustang.
+- Street races for money, and enemies that flank you.
+
+### E. Better people and street life
+- Rounder bodies, real shoulders and hands, better faces, smoother walking, more clothes.
+- Cows and dogs in the road. Everyone steers around them, and they cannot be hurt.
+
+### F. New places
+- Nagarkot, then a snowy Himalayan pass: each with free ride and a time trial.
+- Durbar Square in detail, for walking and riding only: no weapons, missions or damage near the temples.
+- A larger Kathmandu, loaded in pieces as you move. This is the riskiest part: the city already downloads 21 MB of its 25 MB limit.
+
+### G. Phones and finish
+- Touch controls and a lighter phone setting. I can only simulate a phone here, so you would need to try a real one.
+- All old checks plus new ones for crashes, map, horn, cars and races; 60 fps targets unchanged; README updated.
+

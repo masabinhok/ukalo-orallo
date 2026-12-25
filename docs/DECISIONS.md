@@ -45,3 +45,5 @@
 - 2026-12-25 — Police without sight of the player search where they last saw them; losing them takes about 11 s at level one and 45 s at level four.
 - 2026-12-25 — One hour in the city takes one minute. Street lamps and the headlight are eight points and a cone added in the shared shader, not real lights, so the night costs no extra draw calls.
 - 2026-12-25 — Between the lamps a faint blue light stays on at night, so that fights in the dark are fair.
+- 2026-12-25 — The map took over M, the usual key for it; sound on or off moved to N. Keys saved by an older version are carried over, and a new action takes the first free key when its own is taken.
+- 2026-12-25 — A route set on the map comes before the way to the next mission until the player arrives; the mission stays marked.

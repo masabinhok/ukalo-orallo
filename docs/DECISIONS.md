@@ -54,3 +54,7 @@
 - 2026-12-25 — The mouse turns the view while riding in the open world; after 1.3 s without movement it swings back behind the bike.
 - 2026-12-25 — Aim help and vibration work for gamepads only, and both can be turned off.
 - 2026-12-25 — About 300 of 72,000 street links led through a house in the map data; the network leaves them out, so traffic and routes go around.
+- 2026-12-25 — Cars have dark windows and no visible driver; the camera, not the cabin, is what the player looks at.
+- 2026-12-25 — Taxi, microbus and truck exist only in the city; the menus offer the two bikes and the jeep.
+- 2026-12-25 — Police jeeps cannot be taken, and their officers get out at 15 m instead of ramming somebody on foot.
+- 2026-12-25 — Racers follow a smoothed course, leave a gap for somebody faster and can be knocked off only by a hard blow.

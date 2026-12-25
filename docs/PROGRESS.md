@@ -52,7 +52,7 @@ Milestone 2 finished on 2026-12-25. Final frame rates at 1080p are in the README
 - [x] A. Full-screen map with routes, horn that people and drivers react to; `scripts/map-check.mjs`
 - [x] B. Vehicle collisions: struck vehicles are pushed, spin and drive on or are left; riders fall off; dents, smoke, repairs; `scripts/crash-check.mjs`. Police vehicles do not exist yet, they come with the cars in D
 - [x] C. Smoother feel: starts, stops, jumps and landings; animated getting on and off; the camera flies instead of cutting; mouse look while riding; aim help and rumble for gamepads; everything that moves is drawn between steps; house details are built in portions. `scripts/feel-check.mjs`, `scripts/hitch.mjs`: no frame over 26 ms in 1,200 on Intel Low
-- [ ] D. Cars, jeep, street races, enemies that flank
+- [x] D. Cars, races and smarter enemies: taxi, microbus, truck and jeep with four wheels on the ground and their own handling (the jeep is in the menus for every level); police jeeps that bring officers; three street races against three others; opponents that come round the side. `scripts/drive-check.mjs cars|police|flank|race:0..2`; jeep trials: Mustang 335.9 s, highway 362.5 s, Kathmandu 352.5 s; 60 fps on Intel Low and RTX High, no frame over 26 ms
 - [ ] E. Better people, cows and dogs
 - [ ] F. Nagarkot, Himalayan pass, Durbar Square, larger Kathmandu
 - [ ] G. Touch controls, phone setting, all checks, README

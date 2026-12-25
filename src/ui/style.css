@@ -1,2 +1,34 @@
-html, body { margin: 0; height: 100%; overflow: hidden; background: #1c1512; }
+@import '@fontsource/mukta/400.css';
+@import '@fontsource/mukta/600.css';
+@import '@fontsource/mukta/800.css';
+@import '@fontsource/yatra-one/400.css';
+
+:root {
+  --lime: #f6eedf;      /* whitewash */
+  --maroon: #7d2b1f;    /* chorten red */
+  --ochre: #d9952f;
+  --ink: #1d1512;
+  --shade: 0 1px 2px rgb(20 12 8 / .7), 0 2px 14px rgb(20 12 8 / .45);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); }
+body { font: 400 1rem/1.5 Mukta, sans-serif; color: var(--lime); }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+[hidden] { display: none !important; }
+
+/* --- Riding display ------------------------------------------------------- */
+.hud { position: fixed; inset: 0; pointer-events: none; text-shadow: var(--shade); font-variant-numeric: tabular-nums; }
+.hud-speed { position: absolute; right: 2.5rem; bottom: 1.75rem; display: grid; grid-template-columns: auto auto; column-gap: .5rem; align-items: baseline; text-align: right; }
+.hud-speed b { font-size: 5.5rem; line-height: .9; font-weight: 800; letter-spacing: -.02em; min-width: 2.2ch; }
+.hud-speed span { font-weight: 600; font-size: 1.125rem; }
+.hud-speed i { grid-column: 1 / -1; font-style: normal; font-size: 1.125rem; opacity: .9; }
+.hud-map { position: absolute; left: 1.75rem; bottom: 1.75rem; width: 180px; height: 180px; }
+.hud-race { position: absolute; left: 2rem; top: 1.5rem; visibility: hidden; }
+.racing .hud-race { visibility: visible; }
+.hud-time { font-size: 3rem; line-height: 1; font-weight: 800; }
+.hud-sub { display: flex; gap: 1.25rem; font-size: 1.125rem; margin-top: .25rem; }
+.hud-delta { font-size: 1.5rem; font-weight: 800; color: #ffb59c; }
+.hud-delta.ahead { color: #b9e08a; }
+.hud-center { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-size: 8rem; line-height: 1; font-weight: 800; }
+.hud-toast { position: absolute; left: 0; right: 0; top: 14%; text-align: center; font-size: 1.375rem; font-weight: 600; opacity: 0; transition: opacity .25s; }
+.hud-toast.on { opacity: 1; }

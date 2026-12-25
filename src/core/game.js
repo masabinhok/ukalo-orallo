@@ -1,0 +1,201 @@
+import * as THREE from 'three';
+import { Engine } from './engine.js';
+import { Physics, FIXED_DT, RAPIER } from './physics.js';
+import { Input } from './input.js';
+import { ChaseCamera } from './chaseCamera.js';
+import { VEHICLES } from '../vehicle/tuning.js';
+import { VehicleController } from '../vehicle/controller.js';
+import { VehicleVisual } from '../vehicle/visual.js';
+import { Race } from '../race/race.js';
+import { GateMarkers } from '../race/gates.js';
+import { Hud } from '../ui/hud.js';
+import { createPracticeLevel } from '../levels/practice.js';
+
+const LEVELS = { practice: createPracticeLevel };
+
+/** Owns the current level, vehicle and mode, and runs the loop. */
+export class Game {
+  constructor(canvas, ui, settings) {
+    this.settings = settings;
+    this.engine = new Engine(canvas, settings.quality);
+    this.engine.onResize = () => this.level?.env.refresh();
+    this.input = new Input();
+    this.hud = new Hud(ui);
+    this.hud.visible = false;
+    this.camera = new ChaseCamera(this.engine.camera);
+    this.state = 'idle'; // idle | riding | paused | finished
+    this.pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
+    this.events = new EventTarget();
+    this.input.onAction((a) => this.#action(a));
+  }
+
+  emit(name, detail) { this.events.dispatchEvent(new CustomEvent(name, { detail })); }
+  on(name, fn) { this.events.addEventListener(name, (e) => fn(e.detail)); }
+
+  async loadLevel(id) {
+    if (this.level?.id === id) return;
+    this.unload();
+    this.level = await LEVELS[id](this.engine);
+    this.physics = await Physics.create();
+    this.level.addColliders(this.physics.world);
+    this.physics.world.step(); // builds the query structures before the first raycast
+    this.gates = new GateMarkers(this.level.env, this.level.terrain, this.level.gates);
+    this.gates.show(null);
+    this.engine.scene.add(this.gates.group);
+    this.hud.setLevel(this.level);
+  }
+
+  unload() {
+    if (!this.level) return;
+    this.#removeVehicle();
+    this.engine.scene.remove(this.gates.group);
+    this.level.dispose();
+    this.physics.dispose();
+    this.level = null;
+  }
+
+  #removeVehicle() {
+    if (!this.visual) return;
+    this.engine.scene.remove(this.visual.root);
+    this.visual.dispose();
+    this.physics.world.removeRigidBody(this.vehicle.body);
+    this.visual = this.vehicle = null;
+  }
+
+  async setVehicle(id) {
+    if (this.vehicleId === id && this.vehicle) return;
+    const visual = await VehicleVisual.load(this.level.env, id, VEHICLES[id]);
+    this.#removeVehicle();
+    this.vehicleId = id;
+    this.visual = visual;
+    this.vehicle = new VehicleController(this.physics.world, VEHICLES[id], (x, z) => this.level.terrain.surfaceAt(x, z));
+    this.engine.scene.add(visual.root);
+    this.respawn(this.level.spawn);
+  }
+
+  respawn({ x, z, yaw }) {
+    this.vehicle.reset(new THREE.Vector3(x, this.level.terrain.heightAt(x, z), z), yaw);
+    this.camera.snap(this.vehicle.position, yaw);
+    this.stuck = 0;
+  }
+
+  /** mode: 'free' or 'trial' */
+  start(mode) {
+    this.mode = mode;
+    this.race = mode === 'trial'
+      ? new Race({ level: this.level.id, vehicle: this.vehicleId, gates: this.level.gates, laps: this.level.laps })
+      : null;
+    this.respawn(this.level.spawn);
+    this.gates.show(this.race);
+    this.hud.visible = true;
+    this.input.enabled = true;
+    this.state = 'riding';
+    this.emit('state', this.state);
+  }
+
+  setState(state) {
+    this.state = state;
+    this.input.enabled = state === 'riding';
+    this.emit('state', state);
+  }
+
+  /** Back on the road: at the last checkpoint in a race, at the nearest road point otherwise. */
+  recover() {
+    if (this.race?.state === 'countdown') return;
+    let spot;
+    if (this.race) spot = this.race.passed ? this.race.gates[this.race.passed % this.race.gates.length] : this.level.spawn;
+    else spot = this.nearestRoad(this.vehicle.position);
+    this.respawn(spot);
+  }
+
+  nearestRoad(p) {
+    const { path } = this.level;
+    let best = 0, d = Infinity;
+    path.forEach(([x, z], i) => { const q = (x - p.x) ** 2 + (z - p.z) ** 2; if (q < d) { d = q; best = i; } });
+    const i = Math.min(best, path.length - 2);
+    return { x: path[i][0], z: path[i][1], yaw: Math.atan2(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]) };
+  }
+
+  #action(name) {
+    if (name === 'pause') {
+      if (this.state === 'riding') this.setState('paused');
+      else if (this.state === 'paused') this.setState('riding');
+    }
+    if (this.state !== 'riding') return;
+    if (name === 'camera') this.camera.toggle();
+    if (name === 'reset') this.recover();
+  }
+
+  tick(dt) {
+    const input = this.input.poll();
+    const waiting = this.race?.state === 'countdown' || this.state !== 'riding';
+    const v = this.vehicle;
+    v.step(dt, waiting ? { throttle: 0, brake: 1, steer: 0, drift: false } : input);
+    if (waiting && this.race?.state === 'countdown') v.rev = Math.max(v.rev, input.throttle * 0.6);
+    if (this.state === 'riding' && this.race) {
+      const event = this.race.step(dt, v.position);
+      if (event) {
+        this.gates.show(this.race);
+        this.emit('race', event);
+        if (event === 'finish') { this.setState('finished'); this.emit('finish', this.race); }
+      }
+    }
+    // Leaving the map or falling through it puts the rider back on the road.
+    const p = v.position, b = this.level.bound;
+    if (Math.abs(p.x) > b || Math.abs(p.z) > b || p.y < this.level.terrain.heightAt(p.x, p.z) - 3) {
+      this.hud.toast('Edge of the map');
+      this.recover();
+    }
+  }
+
+  frame(dt) {
+    if (!this.level || !this.vehicle) return;
+    const { engine, level, vehicle, visual, camera } = this;
+    let alpha = 1;
+    if (this.state !== 'paused') {
+      alpha = this.physics.advance(dt, (h) => this.tick(h));
+      this.alpha = alpha;
+    } else alpha = this.alpha ?? 1;
+    visual.update(vehicle, alpha, dt);
+    this.pose.position.copy(visual.root.position);
+    this.pose.quaternion.copy(visual.root.quaternion);
+    if (this.cinematic) this.cinematic(engine.camera, dt, this);
+    else {
+      camera.update(dt, { ...this.pose, speed: vehicle.speed, lean: vehicle.lean, head: visual.head, impact: vehicle.impact },
+        (x, z) => level.terrain.heightAt(x, z), (from, to) => this.#freePath(from, to));
+    }
+    visual.setHelmetView?.(camera.mode === 'helmet' && !this.cinematic);
+    level.update(dt, engine.camera, vehicle);
+    level.env.update(dt);
+    const f = this.pose.forward ??= new THREE.Vector3();
+    f.set(0, 0, 1).applyQuaternion(this.pose.quaternion);
+    if (this.hud.el.hidden === false) this.hud.update({ vehicle, race: this.race, yaw: Math.atan2(f.x, f.z) });
+    this.emit('frame', dt);
+    engine.render(dt);
+  }
+
+  #freePath(from, to) {
+    const d = new THREE.Vector3().subVectors(to, from);
+    const hit = this.physics.world.castRay(new RAPIER.Ray(from, d), 1, true, undefined, undefined, undefined, this.vehicle.body);
+    return hit ? hit.timeOfImpact : 1;
+  }
+
+  /** Runs `seconds` of game time without drawing. Used by the automated play-through. */
+  simulate(seconds, until) {
+    for (let i = 0; i < seconds / FIXED_DT; i++) {
+      this.tick(FIXED_DT);
+      this.physics.world.step();
+      if (until?.(this)) return (i + 1) * FIXED_DT;
+    }
+    return seconds;
+  }
+
+  run() {
+    let last = performance.now();
+    this.engine.renderer.setAnimationLoop((now) => {
+      const dt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+      if (!this.frozen) this.frame(dt);
+    });
+  }
+}

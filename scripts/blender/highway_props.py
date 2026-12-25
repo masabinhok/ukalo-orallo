@@ -245,8 +245,7 @@ def guard_stone(m):
     return [block(0, 0, 0.3, 0.3, -0.5, 0.62, m['Paint'], 0.04, 0.03), block(0, 0, 0.27, 0.27, 0.6, 0.82, m['PaintBlack'], 0.04, 0.03)]
 
 
-def km_stone(m, number):
-    import bpy
+def km_stone(m, number, place='GADHI', letters=0.085):
     bm = bmesh.new()
     pts = [(-0.21, -0.4), (0.21, -0.4), (0.21, 0.62)] + [(math.cos(a) * 0.21, 0.62 + math.sin(a) * 0.21) for a in [math.pi * i / 8 for i in range(1, 8)]] + [(-0.21, 0.62)]
     a, b = [[bm.verts.new(c.P((x, y, z))) for x, y in pts] for z in (-0.1, 0.1)]
@@ -255,14 +254,21 @@ def km_stone(m, number):
     for i in range(len(pts)):
         bm.faces.new((a[i], a[(i + 1) % len(pts)], b[(i + 1) % len(pts)], b[i]))
     p = [c.finish(bm, 'stone', m['Paint'], 30), box((0, 0.605, 0), (0.428, 0.05, 0.21), m['PaintYellow'], bevel=0)]
-    for text, y, size in (('GADHI', 0.66, 0.085), (str(number), 0.3, 0.28), ('km', 0.17, 0.11)):
+    return p + lettering(m, ((place, 0.66, letters), (str(number), 0.3, 0.28), ('km', 0.17, 0.11)), 0.104)
+
+
+def lettering(m, lines, out, mat='PaintBlack'):
+    """Raised text on both faces of a stone or board; lines = (text, height above ground, size)."""
+    import bpy
+    p = []
+    for text, y, size in lines:
         for turn in (1, -1):
             curve = bpy.data.curves.new('text', 'FONT')
             curve.body, curve.size, curve.align_x, curve.resolution_u = text, size, 'CENTER', 2
             ob = bpy.data.objects.new('text', curve)
             bpy.context.scene.collection.objects.link(ob)
             ob.rotation_euler = (math.pi / 2, 0, 0 if turn > 0 else math.pi)
-            ob.location = c.P((0, y, turn * 0.104))
+            ob.location = c.P((0, y, turn * out))
             bpy.context.view_layer.update()
             me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
             solid = bpy.data.objects.new('letters', me)
@@ -270,7 +276,7 @@ def km_stone(m, number):
             bpy.context.scene.collection.objects.link(solid)
             bpy.data.objects.remove(ob)
             me.materials.clear()
-            me.materials.append(m['PaintBlack'])
+            me.materials.append(m[mat])
             p.append(solid)
     return p
 

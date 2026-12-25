@@ -183,11 +183,16 @@ export class Game {
     if (name === 'reset') this.recover();
   }
 
+  /** Parked before the start and behind the menus; braking to a stop after the finish. */
+  #waitingInput() {
+    return { throttle: 0, brake: this.vehicle.speed > 0.5 ? 0.6 : 0, steer: 0, drift: false, hold: Math.abs(this.vehicle.speed) < 0.6 };
+  }
+
   tick(dt) {
     const input = this.input.poll();
     const waiting = this.race?.state === 'countdown' || this.state !== 'riding';
     const v = this.vehicle;
-    v.step(dt, waiting ? { throttle: 0, brake: 1, steer: 0, drift: false } : input);
+    v.step(dt, waiting ? this.#waitingInput() : input);
     if (waiting && this.race?.state === 'countdown') v.rev = Math.max(v.rev, input.throttle * 0.6);
     if (this.state === 'riding' && this.race) {
       const event = this.race.step(dt, v.position);

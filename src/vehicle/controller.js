@@ -65,7 +65,7 @@ export class VehicleController {
   get grounded() { return this.wheels[0].grounded || this.wheels[1].grounded; }
   get kmh() { return Math.abs(this.speed) * 3.6; }
 
-  /** One fixed tick, before world.step(). Input: throttle 0..1, brake 0..1, steer -1..1 (left +), drift bool. */
+  /** One fixed tick, before world.step(). Input: throttle 0..1, brake 0..1, steer -1..1 (left +), drift bool, hold bool (parked). */
   step(dt, input) {
     const { t, body, v } = this;
     this.prevPosition.copy(this.position);
@@ -139,11 +139,13 @@ export class VehicleController {
         else if (!throttle) vf = Math.max(vf - 3 * dt, -t.reverse);
       }
       if (input.drift && vf > 0) vf = Math.max(0, vf - 3.4 * dt);
-      const drag = SURFACE_DRAG[this.surface] + (throttle || Math.abs(vf) > 1.2 ? 0 : 5) + (throttle ? 0 : 0.5);
+      const drag = SURFACE_DRAG[this.surface] + (throttle || input.brake > 0 || Math.abs(vf) > 1.2 ? 0 : 5) + (throttle ? 0 : 0.5);
       const over = this.surface === 'water' ? Math.max(0, Math.abs(vf) - 6) * 0.6 : 0;
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), (drag * (throttle ? 0.35 : 1) + over) * dt);
       // Help on climbs: keep a third of the slope force, or the hills stop a 110 cc engine dead.
       vf += G * fwd.y * (throttle ? 0.62 : vf > 0.5 ? 0.2 : 1) * dt;
+
+      if (input.hold) vf = 0;
 
       // Tyres remove sideways speed as fast as the grip allows; the rest is a slide.
       const hold = grip * G * 1.25 * Math.max(normalLoad, 0.5) * dt;

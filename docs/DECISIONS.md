@@ -43,3 +43,5 @@
 - 2026-12-25 — Hits show as dust from clothes, never blood. At level one the police arrest with bare hands; they shoot from level two.
 - 2026-12-25 — The gang (Black Kites), Raka, Maya, Bikram and all shops are invented; places are only street corners, never named real businesses. Vehicles take no damage, so the workshop sells paint instead of repairs.
 - 2026-12-25 — Police without sight of the player search where they last saw them; losing them takes about 11 s at level one and 45 s at level four.
+- 2026-12-25 — One hour in the city takes one minute. Street lamps and the headlight are eight points and a cone added in the shared shader, not real lights, so the night costs no extra draw calls.
+- 2026-12-25 — Between the lamps a faint blue light stays on at night, so that fights in the dark are fair.

@@ -58,6 +58,13 @@ Replace three's fog. In `applyHaze`:
 
 Read `references/terrain-and-props.md` before working on terrain, ground materials, scatter, vegetation, cloth or instancing.
 
+## Cities, crowds and night
+
+- Draw all houses with one material; the shader makes windows, shutters and signs from wall coordinates. Branch per surface and use `textureGrad` inside branches, or Intel chips pay for every texture on every pixel.
+- One instanced draw per kind of person; bone matrices and clothes sit in one float texture, a row per person. Model files are quantised to -1..1: write positions out as floats before applying a matrix (`unpacked` in `bodies.js`).
+- Two shadow cascades at 70 % of the usual distance are enough between houses.
+- Night (`src/world/day.js`): street lamps and the headlight are uniforms in the shared patch (`lamps` in the level's `sky`), not lights. The sky picture is turned with the sun and its own sun is replaced.
+
 ## Models from Blender
 
 Read `references/blender-export.md` before modelling or exporting.
@@ -96,4 +103,5 @@ Open the image. Check one view from riding height, one from the air (tiling and 
 | Fine stripes on smooth ground | Height steps too coarse. Use about 1 cm (16-bit range over 800 m) |
 | Contour-line ripples on hills | Rock ledges applied everywhere. Limit them to steep, noise-chosen faces with strong warping |
 | Hard edge where the play area ends | Blend added detail back to the raw elevation over the last 200 m |
+| Whole picture black for some views | One invalid pixel, spread by the bloom. Hide groups one by one, then look for `normalize` of a zero vector or an unclamped normal; `scripts/night-check.mjs` sweeps for it |
 | Material three times too bright | It was not passed through `env.patch()` |

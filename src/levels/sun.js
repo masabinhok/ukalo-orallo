@@ -4,6 +4,7 @@
 export const SUNS = {
   mustang: { elevation: 0.838, azimuth: 2.55 },
   practice: { elevation: 0.838, azimuth: 2.55 },
+  kathmandu: { elevation: 0.701, azimuth: 0.95 },
   'bp-highway': { elevation: 0.701, azimuth: 0.75 },
 };
 

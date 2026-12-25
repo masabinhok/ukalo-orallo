@@ -159,3 +159,19 @@ export const packHeights = (a, n, scale) => {
   return out;
 };
 export const planes = (n, ...fns) => { const b = Buffer.alloc(n * n * fns.length); fns.forEach((f, c) => { for (let k = 0; k < n * n; k++) b[c * n * n + k] = Math.min(255, Math.max(0, Math.round(f(k)))); }); return b; };
+
+/** Gaussian blur by three box passes; `r` in cells. */
+export function blur(src, n, r) {
+  let a = Float32Array.from(src), b = new Float32Array(src.length);
+  for (let pass = 0; pass < 6; pass++) {
+    const dx = pass % 2 ? n : 1, dy = pass % 2 ? 1 : n;
+    for (let j = 0; j < n; j++) {
+      let sum = 0;
+      const at = (i) => a[j * dy + Math.min(n - 1, Math.max(0, i)) * dx];
+      for (let i = -r; i <= r; i++) sum += at(i);
+      for (let i = 0; i < n; i++) { b[j * dy + i * dx] = sum / (2 * r + 1); sum += at(i + r + 1) - at(i - r); }
+    }
+    [a, b] = [b, a];
+  }
+  return a;
+}

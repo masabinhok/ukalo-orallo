@@ -1,6 +1,6 @@
 // BP Highway at Sindhuli Gadhi: a narrow paved road that climbs through forest in stacked hairpins.
 import { distanceField, fbm, resample, smoothstep } from '../../src/levels/fields.js';
-import { chain, clip, lerp, limitGrade, smooth1, smoothLine } from '../terrain-lib.mjs';
+import { blur, chain, clip, lerp, limitGrade, smooth1, smoothLine } from '../terrain-lib.mjs';
 
 const BOX = '(27.274,85.962,27.319,86.013)';
 const STEP = 3;
@@ -13,22 +13,6 @@ export default {
   farCell: 256, farSink: 60,
   shape,
 };
-
-/** Gaussian blur by three box passes; `r` in cells. */
-function blur(src, n, r) {
-  let a = Float32Array.from(src), b = new Float32Array(src.length);
-  for (let pass = 0; pass < 6; pass++) {
-    const dx = pass % 2 ? n : 1, dy = pass % 2 ? 1 : n;
-    for (let j = 0; j < n; j++) {
-      let sum = 0;
-      const at = (i) => a[j * dy + Math.min(n - 1, Math.max(0, i)) * dx];
-      for (let i = -r; i <= r; i++) sum += at(i);
-      for (let i = 0; i < n; i++) { b[j * dy + i * dx] = sum / (2 * r + 1); sum += at(i + r + 1) - at(i - r); }
-    }
-    [a, b] = [b, a];
-  }
-  return a;
-}
 
 function shape({ N, CELL, MIN, base, osm, toXZ, sample, grid }) {
   // The DEM measures treetops. A 20 m blur takes most of the canopy out.

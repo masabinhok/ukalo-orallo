@@ -1,7 +1,7 @@
 // Builds the data of one level from open data.
 //   Copernicus GLO-30 DEM  -> terrain heights and the distant mountains
 //   OpenStreetMap          -> roads, rivers and places
-// Usage: node scripts/build-level.mjs <mustang|bp-highway>     (downloads are cached in data/<level>)
+// Usage: node scripts/build-level.mjs <mustang|bp-highway|kathmandu>     (downloads are cached in data/<level>)
 // Output: public/assets/<level>/{height,masks,light,far}.bin and level.json
 // What a place looks like is decided in scripts/levels/<level>.mjs.
 import fs from 'node:fs/promises';
@@ -21,13 +21,15 @@ await fs.mkdir(RAW, { recursive: true });
 await fs.mkdir(OUT, { recursive: true });
 
 const geo = projection(level.center);
-const osm = await overpass(level.query, `${RAW}/osm.json`);
+// One query, or several by name.
+const osm = typeof level.query === 'string' ? await overpass(level.query, `${RAW}/osm.json`) : {};
+if (!Array.isArray(osm)) for (const [name, query] of Object.entries(level.query)) osm[name] = await overpass(query, `${RAW}/${name}.json`);
 const demAt = await elevation(geo, -MIN, RAW);
 const base = new Float32Array(N * N);
 for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) base[z * N + x] = demAt(MIN + x * CELL, MIN + z * CELL);
 
 /** `masks` are four functions of the cell index, 0..255. `h` is changed in place below. */
-const { h, masks, info, color } = level.shape({ N, CELL, MIN, base, osm, toXZ: geo.toXZ, sample: gridSampler(N, CELL, MIN), grid: { n: N, cell: CELL, minX: MIN, minZ: MIN } });
+const { h, masks, info, color, files = {} } = level.shape({ N, CELL, MIN, base, osm, toXZ: geo.toXZ, sample: gridSampler(N, CELL, MIN), grid: { n: N, cell: CELL, minX: MIN, minZ: MIN } });
 
 let lo = Infinity, hi = -Infinity;
 for (const v of h) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
@@ -43,6 +45,7 @@ const pack = async (name, data) => {
 };
 await pack('height', packHeights(h, N, HEIGHT_SCALE));
 await pack('masks', planes(N, ...masks));
+for (const [name, data] of Object.entries(files)) await pack(name, data);
 await pack('light', planes(N, (k) => light[k * 4] & 0xfc, (k) => light[k * 4 + 1] & 0xfc));
 
 // --- Distant mountains ---------------------------------------------------------------

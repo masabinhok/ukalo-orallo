@@ -132,6 +132,7 @@ try {
     if (frames % 20 === 0) near = shrineDistance();
     audio.update(dt, game.vehicle, game.vehicleId, near);
     if (game.level.birds && game.riding) audio.birds(dt, Math.abs(game.vehicle.speed));
+    if (game.open && game.riding) audio.city(dt, game.open.day.dark, game.open.crowd.list.length); else if (audio.hum) audio.quietCity();
     const c = game.race?.state === 'countdown' && game.riding ? Math.ceil(game.race.countdown) : 0;
     if (c && c !== count) audio.countdown();
     count = c;

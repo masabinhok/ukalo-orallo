@@ -70,7 +70,7 @@ export async function loadLandscape(engine, id, { hdri, look, sky, props: file }
 
   const materials = await propMaterials(env, look), extras = [], props = [];
   return {
-    data, env, terrain, materials, geometries,
+    data, env, terrain, materials, geometries, farSun,
 
     /**
      * kinds: { name: [max distance, full-detail distance (0 = never casts shadows), capacity, radius, distance of the simplest version] }

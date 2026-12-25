@@ -257,6 +257,7 @@ function facade(shader, layers) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${FACADE_PARS}`)
     .replace('#include <map_fragment>', FACADE)
+    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += faceGlow * uNight;')
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = faceRough;')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = faceMetal;')
     .replace('#include <normal_fragment_maps>', 'normal = normalize( normal + ( viewMatrix * vec4( faceBump, 0.0 ) ).xyz );');
@@ -287,7 +288,7 @@ const FACADE_PARS = /* glsl */`
 `;
 
 const FACADE = /* glsl */`
-  float faceRough = 0.93, faceMetal = 0.0;
+  float faceRough = 0.93, faceMetal = 0.0; vec3 faceGlow = vec3( 0.0 );
   vec3 faceBump = vec3( 0.0 );
   {
     float kind = vInfo.x, seed = vInfo.y / 255.0, special = vInfo.z;
@@ -351,6 +352,7 @@ const FACADE = /* glsl */`
               float shelf = step( 0.14, fract( q.y * 3.2 ) );
               c = mix( vec3( 0.03, 0.025, 0.02 ), vivid( hash1( cell + seed * 17.0 ) ) * 0.42 + 0.03, shelf * step( 0.25, hash1( cell * 1.7 + pick ) ) );
               bump = vec2( 0.0 );
+              faceGlow = ( c * 2.2 + 0.05 ) * vec3( 1.0, 0.72, 0.42 );
             } else { c *= open ? 0.28 : 0.55; }
           }
         } else {
@@ -380,6 +382,8 @@ const FACADE = /* glsl */`
                 bool curtain = pick > 0.55 && abs( q.x ) > size.x * ( pick - 0.3 );
                 c = bar < 0.035 ? timber : curtain ? vivid( fract( pick * 7.0 ) ) * 0.35 + 0.05 : vec3( 0.018, 0.022, 0.026 );
                 faceRough = bar < 0.035 ? 0.7 : 0.12;
+                float lit = hash1( vec2( pick * 57.0, seed * 13.0 + level ) );
+                if ( lit > 0.62 && bar >= 0.035 ) faceGlow = ( curtain ? c * 2.4 + 0.04 : vec3( 0.42 ) ) * mix( vec3( 1.0, 0.6, 0.28 ), vec3( 0.75, 0.88, 1.0 ), step( 0.93, lit ) );
               }
               bump = vec2( 0.0 );
             }
@@ -423,6 +427,7 @@ const FACADE = /* glsl */`
         float inner = step( 0.1, s.x ) * step( s.x, 0.9 ) * step( 0.3, s.y ) * step( s.y, 0.72 );
         c = mix( field, ink, letter * inner * ( 1.0 - soft * 0.5 ) ) * ( 0.7 + 0.5 * dirt.r );
         faceRough = 0.6; bump = vec2( 0.0 );
+        if ( hash1( vec2( seed, 7.0 ) ) > 0.45 ) faceGlow = c * 1.1;
       }
     }
     faceBump = along * bump.x * 0.55;

@@ -28,6 +28,7 @@ export class Environment {
 
   constructor(engine, sky, o) {
     this.engine = engine;
+    this.lamps = !!o.lamps;
     this.#prepareSky(sky, o);
 
     const { quality, scene, camera } = engine;
@@ -55,6 +56,8 @@ export class Environment {
       uTerrainLight: { value: white },
       uTerrainRect: { value: new THREE.Vector4(0, 0, 1, 1) },
       uTime: { value: 0 },
+      // Night, only in levels made with `lamps`: how dark it is, street lamps, and the player's headlight.
+      uNight: { value: 0 }, uLamps: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uHead: { value: new THREE.Vector4() }, uHeadDir: { value: new THREE.Vector3(0, 0, 1) },
     };
   }
 
@@ -131,7 +134,7 @@ export class Environment {
   patch(material, { extend, key = 'std', backdrop = false, matt = backdrop } = {}) {
     if (material.userData.patched) return material;
     material.userData.patched = true;
-    const lit = !!material.isMeshStandardMaterial;
+    const lit = !!material.isMeshStandardMaterial, lamps = this.lamps && lit && !backdrop;
     if (lit && !backdrop) this.csm.setupMaterial(material);
     const base = material.onBeforeCompile;
     material.onBeforeCompile = (shader, renderer) => {
@@ -157,11 +160,13 @@ export class Environment {
             ${lights}`)
           .replace('#include <aomap_fragment>', `#include <aomap_fragment>
             reflectedLight.indirectDiffuse *= terrainLight.g;
-            reflectedLight.indirectSpecular *= terrainLight.g;`);
+            reflectedLight.indirectSpecular *= terrainLight.g;
+            ${lamps ? 'if ( uNight > 0.02 ) reflectedLight.indirectDiffuse += diffuseColor.rgb * lampLight( vWorld, normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ) );' : ''}`);
+        if (lamps) f = f.replace('void main() {', `${LAMP_PARS}\nvoid main() {`);
       }
       shader.fragmentShader = f;
     };
-    material.customProgramCacheKey = () => `ukalo-${key}-${backdrop}-${matt}`;
+    material.customProgramCacheKey = () => `ukalo-${key}-${backdrop}-${matt}-${lamps}`;
     return material;
   }
 
@@ -207,6 +212,25 @@ export class Environment {
 const SKY_REFLECTION = 'vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );';
 if (!THREE.ShaderChunk.lights_fragment_maps.includes(SKY_REFLECTION)) throw new Error('This three.js version words the sky reflection differently.');
 const MATT_MAPS = THREE.ShaderChunk.lights_fragment_maps.replace(SKY_REFLECTION, 'vec3 iblRadiance = irradiance * RECIPROCAL_PI;');
+
+const LAMPS = 8;
+const LAMP_PARS = /* glsl */`
+  uniform float uNight; uniform vec4 uLamps[ ${LAMPS} ]; uniform vec4 uHead; uniform vec3 uHeadDir;
+  vec3 lampLight( vec3 p, vec3 n ) {
+    float sum = 0.0;
+    for ( int i = 0; i < ${LAMPS}; i ++ ) {
+      vec3 to = uLamps[ i ].xyz + vec3( 0.0, 6.6, 0.0 ) - p;
+      float d2 = dot( to, to );
+      if ( d2 < 420.0 ) sum += uLamps[ i ].w * ( 0.25 + 0.75 * max( dot( n, to ) * inversesqrt( d2 ), 0.0 ) ) * smoothstep( 420.0, 40.0, d2 ) * 26.0 / ( 14.0 + d2 );
+    }
+    vec3 light = vec3( 1.0, 0.62, 0.3 ) * sum * 0.62;
+    if ( uHead.w > 0.0 ) {
+      vec3 to = p - uHead.xyz;
+      float d = length( to ), cone = dot( to / max( d, 0.01 ), uHeadDir );
+      light += vec3( 1.0, 0.93, 0.8 ) * uHead.w * smoothstep( 0.86, 0.985, cone ) * smoothstep( 0.6, 2.0, d ) * ( 0.35 + 0.65 * max( - dot( n, to / max( d, 0.01 ) ), 0.0 ) ) * 60.0 / ( 30.0 + d * d );
+    }
+    return light * uNight;
+  }`;
 
 const HAZE_PARS = /* glsl */`
   varying vec3 vWorld;

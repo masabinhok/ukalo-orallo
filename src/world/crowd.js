@@ -79,7 +79,7 @@ export class Crowd {
         if (d > 125 || (c.mode === 'down' && c.timer <= 0 && !this.world.visible(q.x, q.z, 60))) this.remove(c);
       }
       const strangers = this.list.reduce((s, c) => s + (c.role ? 0 : 1), 0);
-      for (let i = strangers; i < this.count && i < strangers + (first ? 99 : 3); i++) this.#spawn(first);
+      for (let i = strangers; i < this.count * (1 - 0.45 * (this.world.day?.dark ?? 0)) && i < strangers + (first ? 99 : 3); i++) this.#spawn(first);
     }
     for (const c of this.list) if (!c.role || c.mode === 'down') this.#live(c, dt, p);
     for (const c of this.list) { c.person.animate(dt); }

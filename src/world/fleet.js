@@ -21,8 +21,9 @@ export class Fleet {
       key: 'fleet',
       extend: (shader) => {
         shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFinish; varying vec3 vFinish;')
-          .replace('#include <color_vertex>', 'vColor = vec4( color.rgb, 1.0 ); vFinish = aFinish;\n#ifdef USE_INSTANCING_COLOR\nif ( aFinish.z > 0.5 ) vColor = vec4( instanceColor.rgb, 1.0 );\n#endif');
+          .replace('#include <color_vertex>', 'vColor = vec4( color.rgb, 1.0 ); vFinish = aFinish;\n#ifdef USE_INSTANCING_COLOR\nif ( aFinish.z > 0.5 && aFinish.z < 1.5 ) vColor = vec4( instanceColor.rgb, 1.0 );\n#endif');
         shader.fragmentShader = shader.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\nvarying vec3 vFinish;')
+          .replace('#include <emissivemap_fragment>', 'if ( vFinish.z > 1.5 ) totalEmissiveRadiance += uNight * ( vFinish.z > 2.5 ? vec3( 2.2, 0.08, 0.04 ) : vec3( 5.0, 4.4, 3.4 ) );')
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;');
       },
     });
@@ -33,7 +34,7 @@ export class Fleet {
         if (!o.isMesh) return;
         const g = unpacked(o.geometry, o.matrixWorld), n = g.attributes.position.count, { color: c, roughness, metalness, name } = o.material;
         g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3));
-        g.setAttribute('aFinish', new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => [roughness, metalness, /^Paint/.test(name) ? 1 : 0][i % 3]), 3));
+        g.setAttribute('aFinish', new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => [roughness, metalness, /^Paint/.test(name) ? 1 : /^(HeadLamp|Lens)/.test(name) ? 2 : /^Tail/.test(name) ? 3 : 0][i % 3]), 3));
         g.setIndex([...o.geometry.index.array]);
         parts.push(g);
       });

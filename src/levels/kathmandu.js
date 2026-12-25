@@ -14,7 +14,7 @@ export async function createKathmanduLevel(engine) {
   const [land, houses] = await Promise.all([
     loadLandscape(engine, 'kathmandu', {
       hdri: 'morning', look: LOOKS.city, props: 'highway-props',
-      sky: { sunIntensity: 5, sunColor: 0xffe6c4, skyIntensity: 1.1, exposure: 1.1, shadowLayers: 2, shadowReach: 0.7, ground: [0.2, 0.165, 0.13], haze: { density: 0.0005, falloff: 0.004, base: 0 } },
+      sky: { sunIntensity: 5, sunColor: 0xffe6c4, skyIntensity: 1.1, exposure: 1.1, lamps: true, shadowLayers: 2, shadowReach: 0.7, ground: [0.2, 0.165, 0.13], haze: { density: 0.0005, falloff: 0.004, base: 0 } },
     }),
     gunzip('kathmandu', 'buildings'),
   ]);
@@ -45,7 +45,7 @@ export async function createKathmanduLevel(engine) {
 
   let world;
   return {
-    id: 'kathmandu', env, terrain, streets, buildings, data, gates, laps: 0, path, closed: false, open: true,
+    id: 'kathmandu', env, farSun: land.farSun, terrain, streets, buildings, data, gates, laps: 0, path, closed: false, open: true,
     baseAltitude: data.baseAltitude, bound: 2020, spawn: pose(3), showcase: { ...pose(Math.round(path.length * 0.09)), view: 2.6 },
     /** Riders who get lost come back to the closest street, not to the route of the trial. */
     nearestRoad: (p) => { const n = streets.nearest(p.x, p.z, (q) => q.street.half > 1.4), m = n.links[0].to; return { x: n.x, z: n.z, yaw: Math.atan2(m.x - n.x, m.z - n.z) }; },

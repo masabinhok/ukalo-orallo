@@ -8,6 +8,7 @@ import { Crowd } from './crowd.js';
 import { Traffic } from './traffic.js';
 import { Combat } from './combat.js';
 import { Story } from './story.js';
+import { Day } from './day.js';
 import { CLOTHES } from './places.js';
 import { loadWorld, saveWorld } from '../core/storage.js';
 
@@ -25,6 +26,7 @@ export class OpenWorld {
     world.combat = new Combat(world);
     world.combat.select(world.purse.weapon);
     world.story = new Story(world);
+    world.day = new Day(game, world.purse.hour);
     world.dressPlayer();
     game.engine.scene.add(world.combat.effects.group, world.story.shafts);
     return world;
@@ -76,6 +78,15 @@ export class OpenWorld {
     this.camera.yaw = yaw;
     this.first = true;
     this.game.visual?.setRider(false);
+  }
+
+  setHour(hour) { this.day.hour = hour; this.day.apply(); this.day.timer = 1; }
+
+  /** One quiet sound for each foot that comes down. */
+  #steps() {
+    const { player } = this, side = Math.cos(player.phase) > 0;
+    if (this.onFoot && side !== this.stepSide && Math.abs(player.speed) > 0.8 && !player.air) this.sound('step', player.position);
+    this.stepSide = side;
   }
 
   dressPlayer() {
@@ -241,6 +252,9 @@ export class OpenWorld {
     this.bodies.update(game.engine.camera);
     this.traffic.fleet.update(game.engine.camera);
     this.combat.frame(dt);
+    this.day.update(dt, this.onFoot ? player.position : game.pose.position, !this.onFoot);
+    this.purse.hour = this.day.hour;
+    this.#steps();
     this.story.frame();
   }
 
@@ -254,6 +268,7 @@ export class OpenWorld {
   dispose() {
     this.game.engine.scene.remove(this.bodies.group, this.traffic.fleet.group, this.combat.effects.group, this.story.shafts);
     this.keep();
+    this.day.dispose();
     this.story.dispose();
     this.combat.dispose();
     this.crowd.dispose();

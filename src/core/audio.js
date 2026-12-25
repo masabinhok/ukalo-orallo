@@ -199,6 +199,20 @@ export class GameAudio {
     o.stop(t + seconds);
   }
 
+  /** The murmur of a city: far traffic, a horn now and then, a dog at night. */
+  city(dt, dark, crowd) {
+    if (!this.ctx) return;
+    this.hum ??= this.#noise('lowpass', 210, 0.3);
+    this.voicesBed ??= this.#noise('bandpass', 520, 1.1);
+    const now = this.ctx.currentTime;
+    this.hum.gain.gain.setTargetAtTime(0.16 * (1 - 0.55 * dark), now, 0.6);
+    this.voicesBed.gain.gain.setTargetAtTime(Math.min(1, crowd / 25) * 0.028 * (1 + 0.5 * Math.sin(now * 1.7) * Math.sin(now * 0.61)) * (1 - 0.5 * dark), now, 0.25);
+    if ((this.cityTimer = (this.cityTimer ?? 3) - dt) > 0) return;
+    this.cityTimer = 2.5 + Math.random() * 7 * (1 + dark);
+    this.cue({ kind: dark > 0.5 && Math.random() < 0.5 ? 'dog' : 'horn', distance: 45 + Math.random() * 60, pan: Math.random() * 1.6 - 0.8, pitch: 0.8 + Math.random() * 0.5 });
+  }
+  quietCity() { for (const n of [this.hum, this.voicesBed]) n?.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.3); }
+
   /** One short sound in the street: shots, blows, voices, horns. */
   cue({ kind, distance, pan, pitch }) {
     if (!this.ctx) return;
@@ -234,6 +248,7 @@ export class GameAudio {
     else if (kind === 'pick') { note(0.09, 880, 880, 0.12); note(0.09, 1320, 1320, 0.2, 'sine', 0.08); }
     else if (kind === 'horn') { note(0.07, 410, 405, 0.28, 'triangle'); note(0.06, 515, 510, 0.28, 'triangle'); }
     else if (kind === 'scream') { note(0.05, 520, 760, 0.18, 'triangle'); note(0.05, 760, 430, 0.4, 'triangle', 0.18); }
+    else if (kind === 'dog') for (let i = 0; i < 2; i++) { note(0.5, 430, 260, 0.13, 'triangle', i * 0.32); burst(0.25, 900, 500, 0.12, 'bandpass', 1.5, i * 0.32); }
     else if (kind === 'siren') for (let i = 0; i < 2; i++) { note(0.05, 640, 1150, 0.55, 'sine', i * 1.1); note(0.05, 1150, 640, 0.55, 'sine', 0.55 + i * 1.1); }
   }
 

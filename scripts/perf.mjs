@@ -1,9 +1,9 @@
 // Frame rate of the built game in live play on a real graphics chip, with adaptive resolution on.
-// Usage: CHROME=/path/to/chrome node scripts/perf.mjs <nvidia|intel|default> [level] [low,medium,high] [open]
+// Usage: CHROME=/path/to/chrome node scripts/perf.mjs <nvidia|intel|default> [level] [low,medium,high] [open] [hour]
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
-const [gpu = 'default', level = 'mustang', qualities = 'low,medium,high', mode] = process.argv.slice(2);
+const [gpu = 'default', level = 'mustang', qualities = 'low,medium,high', mode, hour] = process.argv.slice(2);
 const egl = (f) => ({ __EGL_VENDOR_LIBRARY_FILENAMES: `/usr/share/glvnd/egl_vendor.d/${f}` });
 const env = { ...process.env, ...({ nvidia: egl('10_nvidia.json'), intel: egl('50_mesa.json') }[gpu] ?? {}) };
 const server = await preview({ preview: { port: 4185 }, logLevel: 'error' });
@@ -14,6 +14,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     await page.goto(`${server.resolvedUrls.local[0]}?play&${mode ? `mode=${mode}` : 'autopilot'}&level=${level}&quality=${quality}`);
     await page.waitForFunction((open) => window.__ready && (!open || window.__game.open), mode === 'open', { timeout: 60000 });
+    if (hour) await page.evaluate((h) => window.__game.open.setHour(h), +hour);
     await page.waitForTimeout(8000); // the resolution settles
     console.log(gpu, quality, JSON.stringify(await page.evaluate(async () => {
       const { engine } = window.__game, gl = engine.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');

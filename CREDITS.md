@@ -12,6 +12,9 @@ All from [Poly Haven](https://polyhaven.com), licence [CC0](https://polyhaven.co
 | Qwantani Mid Morning (Pure Sky) | Sky over the BP Highway | https://polyhaven.com/a/qwantani_mid_morning_puresky |
 | Forest Leaves 02 | Forest floor | https://polyhaven.com/a/forest_leaves_02 |
 | Asphalt 02 | Road surface, plaster grain | https://polyhaven.com/a/asphalt_02 |
+| Red Brick 03 | Brick houses and temples of Kathmandu | https://polyhaven.com/a/red_brick_03 |
+| Plastered Wall | Painted houses, pavement slabs | https://polyhaven.com/a/plastered_wall |
+| Brick Pavement 02 | Old lanes, temple steps | https://polyhaven.com/a/brick_pavement_02 |
 | Leafy Grass | Meadows and verges | https://polyhaven.com/a/leafy_grass |
 | Brown Mud Rocks 01 | Road shoulder, cut banks, bark | https://polyhaven.com/a/brown_mud_rocks_01 |
 | Rocky Trail | Stony soil | https://polyhaven.com/a/rocky_trail |

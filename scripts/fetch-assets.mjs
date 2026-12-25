@@ -19,6 +19,9 @@ const TEXTURES = {
   asphalt_02: { size: 1024 },
   leafy_grass: { size: 1024 },
   brown_mud_rocks_01: { size: 1024 },
+  red_brick_03: { size: 1024 },
+  plastered_wall: { size: 1024 },
+  brick_pavement_02: { size: 1024 },
 };
 
 async function cached(url, file) {

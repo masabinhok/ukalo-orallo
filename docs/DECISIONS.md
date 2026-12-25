@@ -58,3 +58,6 @@
 - 2026-12-25 — Taxi, microbus and truck exist only in the city; the menus offer the two bikes and the jeep.
 - 2026-12-25 — Police jeeps cannot be taken, and their officers get out at 15 m instead of ramming somebody on foot.
 - 2026-12-25 — Racers follow a smoothed course, leave a gap for somebody faster and can be knocked off only by a hard blow.
+- 2026-12-25 — Cows block and walk off when honked at or bumped, dogs always jump clear; shots pass by animals, so nothing can hurt them.
+- 2026-12-25 — No animals while a street race runs, because a cow on the course would decide it by luck.
+- 2026-12-25 — Close bodies throw the shadow of their light version, and on Low the full bodies are drawn only within 12 m.

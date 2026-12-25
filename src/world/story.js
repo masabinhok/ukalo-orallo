@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONTACTS, SHOPS, DEPOTS, HIDEOUTS, STORY, CLOTHES, PAINTS } from './places.js';
 import { WEAPONS } from './combat.js';
+import { VEHICLES } from '../vehicle/tuning.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const RETURN = 12 * 60e3; // the gang comes back to a corner after this time
@@ -111,10 +112,11 @@ export class Story {
     if (s.chase) {
       if (!this.runner) { if (flat(p, this.target) < 60) { this.runner = world.traffic.flee(`${s.chase}_rider`, this.target.node, p); } else return; }
       this.target = this.runner.position;
+      if (this.runner.loose) this.near = 9; // knocked off his bike
       const d = flat(p, this.target);
       if (d > 190) { this.fail('He got away'); return; }
       if (d < 9) this.near += dt;
-      if (this.near > 4) { const { x, z } = this.runner.position; world.traffic.remove(this.runner); this.runner = null; world.game.hud.toast('He stops and jumps off'); this.#advance(); this.target = { x, z }; }
+      if (this.near > 4) { const { x, z } = this.runner.position; world.traffic.remove(this.runner); this.runner = null; world.game.hud.toast(this.near > 8 ? 'You knocked him off' : 'He stops and jumps off'); this.#advance(); this.target = { x, z }; }
     }
   }
 
@@ -147,6 +149,7 @@ export class Story {
     if (id === 'food') { add('eat:50', 'Plate of momo', 80, 'Half of your health', combat.health >= 100); add('eat:100', 'Dal bhat', 150, 'All of your health', combat.health >= 100); }
     if (id === 'arms') for (const [n, gun, rounds, price] of [['pistol', 900, 36, 150], ['shotgun', 2600, 18, 220], ['rifle', 6000, 60, 320]]) add(`arm:${n}:${rounds}`, have(n) ? `${rounds} rounds for the ${WEAPONS[n].name.toLowerCase()}` : WEAPONS[n].name, have(n) ? price : gun, have(n) ? `You have ${have(n).mag + have(n).rounds}` : `With ${rounds} rounds`, have(n) && have(n).rounds >= WEAPONS[n].mag * 12);
     if (id === 'clothes') CLOTHES.forEach(([label, price], i) => { const own = !price || purse.wardrobe?.includes(i); add(`wear:${i}`, label, own ? 0 : price, purse.clothes === i || (!i && !purse.clothes) ? 'You wear this' : own ? 'Yours' : '', (purse.clothes ?? 0) === i); });
+    if (id === 'paint') { const d = Math.round(world.crashes.damage); add('fix', `Repair the ${VEHICLES[game.vehicleId].label.toLowerCase()}`, Math.ceil(d * 0.6) * 10, d ? `${d} % damaged` : 'Nothing is broken', !d); }
     if (id === 'paint') PAINTS.forEach(([label], i) => add(`paint:${i}`, label, 200, `For your ${game.vehicleId}`));
     if (id === 'room') { if (purse.room) { add('sleep:7', 'Sleep until morning', 0, 'Restores your health'); add('sleep:19', 'Sleep until evening', 0, 'Restores your health'); } else add('room', 'Rent the room for good', ROOM, 'You start here from now on, and can sleep'); }
     return { title: name, items, money: purse.money };
@@ -161,6 +164,7 @@ export class Story {
     if (what === 'arm') { world.combat.give(a, +b); world.combat.select(a); }
     if (what === 'wear') { purse.clothes = +a; purse.wardrobe = [...new Set([...(purse.wardrobe ?? []), +a])]; world.dressPlayer(); }
     if (what === 'paint') { world.paint = PAINTS[+a][1]; world.game.visual.setPaint(world.paint); }
+    if (what === 'fix') world.crashes.repair();
     if (what === 'room') purse.room = true;
     if (what === 'sleep') { world.combat.health = 100; world.combat.clearWanted(); world.setHour?.(+a); }
     world.earn(-item.price);

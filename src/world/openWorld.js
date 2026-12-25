@@ -8,6 +8,7 @@ import { Crowd } from './crowd.js';
 import { Traffic } from './traffic.js';
 import { Combat } from './combat.js';
 import { Story } from './story.js';
+import { Crashes } from './crashes.js';
 import { Day } from './day.js';
 import { CLOTHES } from './places.js';
 import { loadWorld, saveWorld } from '../core/storage.js';
@@ -43,6 +44,8 @@ export class OpenWorld {
     this.ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
     game.engine.scene.add(bodies.group);
     this.onFoot = true;
+    this.crashes = new Crashes(this);
+    this.downed = 0;
   }
 
   /** Where the player is, on foot or riding. */
@@ -119,6 +122,7 @@ export class OpenWorld {
     const { combat, game, purse } = this, hospital = this.why === 'hospital', { data } = game.level, p = this.walker.position;
     const place = (hospital ? data.hospitals : data.police).filter((h) => !combat.quiet(h.x, h.z)).reduce((a, h) => (Math.hypot(h.x - p.x, h.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? h : a));
     const n = this.streets.nearest(place.x, place.z), cost = Math.min(purse.money, Math.round(Math.min(1500, 100 + purse.money * 0.1) / 10) * 10);
+    this.downed = 0;
     combat.dead = 0; combat.health = 100; combat.clearWanted(); combat.lose();
     Object.assign(this.player, { fallen: false, down: 0, act: null, hurt: 0 });
     game.level.tick(n);
@@ -153,14 +157,27 @@ export class OpenWorld {
     return d < 12 || (d < far && (dx * f.x + dz * f.z) / (d * l) > 0.5);
   }
 
+  /** Knocked down or off the bike: a flight, a slide, and up again. */
+  throwOff(velocity, damage) {
+    const { game, walker, player } = this;
+    if (!this.onFoot) { const p = game.vehicle.position; this.#stand(p.x, p.y + 0.75, p.z, game.vehicleYaw); }
+    walker.velocity.set(velocity.x, velocity.y, velocity.z); walker.grounded = false;
+    player.fallen = true; player.back = Math.random() < 0.5; player.down = Math.max(player.down, 0.35);
+    this.downed = 1.5 + Math.min(1.2, damage / 40);
+    this.sound('fall', walker.position);
+    this.combat.hurt(damage);
+  }
+
   /** Takes a parked bike, or pulls the rider off a moving one. */
   async #take(item) {
     if (this.taking) return;
     this.taking = true;
     const { game, traffic } = this, id = item.kind.split('_')[0], { x, z } = item.position, { yaw } = item, old = game.vehicle.position, stolen = item.kind.endsWith('_rider');
-    traffic.park(game.vehicleId, old.x, old.z, game.vehicleYaw, this.paint ?? (game.vehicleId === 'scooter' ? [0.045, 0.16, 0.19] : [0.24, 0.016, 0.012]));
+    const left = traffic.park(game.vehicleId, old.x, old.z, game.vehicleYaw, this.paint ?? (game.vehicleId === 'scooter' ? [0.045, 0.16, 0.19] : [0.24, 0.016, 0.012]));
     if (typeof item.key === 'number') traffic.taken.add(item.key);
+    left.hp *= 1 - this.crashes.damage / 100;
     this.paint = item.color;
+    const worn = 100 * (1 - item.hp / 60);
     traffic.remove(item);
     if (stolen) {
       const c = this.crowd.add('jacket', x - Math.cos(yaw) * 1.1, z + Math.sin(yaw) * 1.1, { yaw });
@@ -170,6 +187,7 @@ export class OpenWorld {
     await game.setVehicle(id);
     game.visual.setPaint(this.paint);
     game.respawn({ x, z, yaw });
+    this.crashes.damage = Math.max(0, worn); game.vehicle.fit = 1;
     this.#mount();
     this.taking = false;
     this.combat.crime(stolen ? 0.6 : 0.3);
@@ -183,7 +201,7 @@ export class OpenWorld {
   }
 
   action(name) {
-    if (this.combat.dead) return true;
+    if (this.combat.dead || this.downed > 0) return true;
     if (name === 'use') { if (this.story.use()) return true; if (this.canMount) this.#mount(); else if (this.bike) this.#take(this.bike); else if (!this.onFoot) this.#dismount(); return true; }
     if (!this.onFoot && name === 'reset') return false;
     if (this.onFoot && name === 'reset') { this.combat.reload(); return true; }
@@ -195,6 +213,7 @@ export class OpenWorld {
   #mount() {
     this.onFoot = false;
     this.crouched = false;
+    this.game.vehicle.down = 0;
     this.walker.setActive(false);
     this.game.visual.setRider(true);
     this.game.camera.snap(this.game.vehicle.position, this.game.vehicleYaw);
@@ -213,7 +232,13 @@ export class OpenWorld {
   tick(dt, input) {
     const { player, walker, camera, combat } = this;
     if (combat.dead) { if ((combat.dead -= dt) <= 0) this.#wake(); else walker.step(dt, this.move.set(0, 0, 0)); }
-    else if (this.onFoot) {
+    else if (this.onFoot && this.downed > 0) {
+      camera.look(input.lookX, input.lookY);
+      this.downed -= dt;
+      const { velocity: v } = walker, slide = walker.grounded ? Math.exp(-0.6 * dt * 12) : 1;
+      walker.step(dt, this.move.set(v.x * slide, 0, v.z * slide), { face: player.yaw });
+      if (this.downed <= 0) player.fallen = false;
+    } else if (this.onFoot) {
       camera.look(input.lookX, input.lookY);
       const f = input.throttle - input.brake, l = input.steer, size = Math.min(1, Math.hypot(f, l)), s = Math.sin(camera.yaw), c = Math.cos(camera.yaw);
       player.crouch += ((this.crouched ? 1 : 0) - player.crouch) * (1 - Math.exp(-10 * dt));
@@ -226,6 +251,7 @@ export class OpenWorld {
     this.bike = this.onFoot && !this.canMount ? this.traffic.bikeNear(walker.position) : null;
     if (this.game.honking) this.#honk(dt); else this.honkTimer = 0;
     this.traffic.step(dt);
+    this.crashes.step(dt);
     this.crowd.step(dt);
     combat.step(dt);
     this.story.step(dt);
@@ -244,7 +270,8 @@ export class OpenWorld {
   /** People hit by the player's bike fall over. */
   #collisions() {
     const v = this.game.vehicle, speed = Math.abs(v.speed);
-    if (this.onFoot || speed < 4 || this.combat.isQuiet) return;
+    if (this.onFoot || this.combat.isQuiet) return;
+    if (speed < 4) { if (speed > 0.8) this.crowd.makeWay(v.position, this.game.vehicleYaw, 1.9); return; }
     this.crowd.near(v.position.x, v.position.z, 0.95, (c) => {
       if (c.mode === 'down') return;
       this.combat.hit(c, speed * 9, v.position, null);
@@ -272,6 +299,7 @@ export class OpenWorld {
   get hint() {
     if (this.combat.zoom || this.combat.dead) return null;
     if (this.story.hint) return this.story.hint;
+    if (this.downed > 0) return null;
     if (this.canMount) return ['use', `Ride your ${this.game.vehicleId}`];
     return this.bike ? ['use', `Take the ${this.bike.kind.split('_')[0]}`] : null;
   }

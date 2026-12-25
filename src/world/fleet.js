@@ -20,7 +20,9 @@ export class Fleet {
     this.material = env.patch(new THREE.MeshStandardMaterial({ vertexColors: true }), {
       key: 'fleet',
       extend: (shader) => {
-        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFinish; varying vec3 vFinish;')
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFinish; attribute vec4 aDent; varying vec3 vFinish;')
+          // One dent: the sheet metal around the blow moves towards the middle of the car.
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat bent = aDent.w * smoothstep( 0.95, 0.1, distance( transformed, aDent.xyz ) ) * smoothstep( 0.34, 0.46, transformed.y ) * smoothstep( 0.9, 0.74, transformed.y );\ntransformed += normalize( vec3( 0.0, 0.7, 0.0 ) - aDent.xyz + 1e-4 ) * bent * ( 0.6 + 0.4 * sin( transformed.y * 31.0 + transformed.z * 23.0 ) );')
           .replace('#include <color_vertex>', 'vColor = vec4( color.rgb, 1.0 ); vFinish = aFinish;\n#ifdef USE_INSTANCING_COLOR\nif ( aFinish.z > 0.5 && aFinish.z < 1.5 ) vColor = vec4( instanceColor.rgb, 1.0 );\n#endif');
         shader.fragmentShader = shader.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\nvarying vec3 vFinish;')
           .replace('#include <emissivemap_fragment>', 'if ( vFinish.z > 1.5 ) totalEmissiveRadiance += uNight * ( vFinish.z > 2.5 ? vec3( 2.2, 0.08, 0.04 ) : vec3( 5.0, 4.4, 3.4 ) );')
@@ -40,6 +42,8 @@ export class Fleet {
       });
       const mesh = new THREE.InstancedMesh(mergeGeometries(parts), this.material, CAPACITY);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY * 3), 3);
+      mesh.dents = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4);
+      mesh.geometry.setAttribute('aDent', mesh.dents);
       Object.assign(mesh, { count: 0, frustumCulled: false, castShadow: true, receiveShadow: true });
       this.group.add(mesh);
       return [kind, mesh];
@@ -57,10 +61,11 @@ export class Fleet {
       if (d > 260 || mesh.count >= CAPACITY) continue;
       this.sphere.center.copy(i.position);
       if (d > 20 && !this.frustum.intersectsSphere(this.sphere)) continue;
-      mesh.setMatrixAt(mesh.count, this.m.compose(i.position, this.q.setFromEuler(this.e.set(i.pitch, i.yaw, -i.lean, 'YXZ')), this.one));
+      mesh.setMatrixAt(mesh.count, this.m.compose(i.position, i.quaternion ?? this.q.setFromEuler(this.e.set(i.pitch, i.yaw, -i.lean, 'YXZ')), this.one));
+      if (i.dent) mesh.dents.setXYZW(mesh.count, ...i.dent); else mesh.dents.setW(mesh.count, 0);
       mesh.instanceColor.setXYZ(mesh.count++, ...i.color);
     }
-    for (const m of Object.values(this.meshes)) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+    for (const m of Object.values(this.meshes)) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = m.dents.needsUpdate = true; }
   }
 
   dispose() { for (const m of Object.values(this.meshes)) { m.geometry.dispose(); m.dispose(); } this.material.dispose(); }

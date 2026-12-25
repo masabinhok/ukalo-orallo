@@ -50,7 +50,7 @@ Milestone 2 finished on 2026-12-25. Final frame rates at 1080p are in the README
 # Milestone 4: finish everything (PLAN.md section 9)
 
 - [x] A. Full-screen map with routes, horn that people and drivers react to; `scripts/map-check.mjs`
-- [ ] B. Vehicle collisions, damage, falls, repairs
+- [x] B. Vehicle collisions: struck vehicles are pushed, spin and drive on or are left; riders fall off; dents, smoke, repairs; `scripts/crash-check.mjs`. Police vehicles do not exist yet, they come with the cars in D
 - [ ] C. Smoother feel on foot and on the bike, animated getting on and off, aim help, rumble, frame hitches
 - [ ] D. Cars, jeep, street races, enemies that flank
 - [ ] E. Better people, cows and dogs

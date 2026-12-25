@@ -181,6 +181,7 @@ export class Combat {
     this.lastHit = 0.18;
     const kind = c.role;
     c.awake = true; c.seen = 1;
+    if (c.mode === 'dazed') b.fallen = false;
     if (c.hp <= 0) {
       c.mode = 'down'; c.timer = 30;
       b.back = Math.abs(wrap(Math.atan2(from.x - b.position.x, from.z - b.position.z) - b.yaw)) < 1.57;

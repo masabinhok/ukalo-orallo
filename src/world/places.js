@@ -10,7 +10,7 @@ export const SHOPS = [
   { id: 'food', sign: 'M', name: 'Momo stall', x: -960, z: -650 }, { id: 'food', sign: 'M', name: 'Momo stall', x: 190, z: -980 }, { id: 'food', sign: 'M', name: 'Momo stall', x: 900, z: 540 },
   { id: 'arms', sign: 'G', name: 'Back-room dealer', x: -1230, z: -420 }, { id: 'arms', sign: 'G', name: 'Back-room dealer', x: 640, z: -300 },
   { id: 'clothes', sign: 'C', name: 'Tailor', x: -880, z: -930 }, { id: 'clothes', sign: 'C', name: 'Tailor', x: 420, z: 900 },
-  { id: 'paint', sign: 'P', name: 'Paint workshop', x: -560, z: 420 }, { id: 'paint', sign: 'P', name: 'Paint workshop', x: 900, z: -1000 },
+  { id: 'paint', sign: 'P', name: 'Workshop', x: -560, z: 420 }, { id: 'paint', sign: 'P', name: 'Workshop', x: 900, z: -1000 },
   { id: 'room', sign: 'R', name: 'Rooftop room', x: -1010, z: -800 },
 ];
 

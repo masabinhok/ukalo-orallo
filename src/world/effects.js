@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const LINES = 24, DOTS = 160;
+const LINES = 24, DOTS = 260;
 
 /** Tracers, muzzle flashes, sparks and dust: two draw calls for all of them. */
 export class Effects {
@@ -33,6 +33,10 @@ export class Effects {
     for (let i = 0; i < 4; i++) this.#bit(p, [n.x * 1.2 + r(), n.y + 0.5 + r(), n.z * 1.2 + r()], 0.09, 0.8, 0.55, [0.42, 0.36, 0.3], 0.5, 1);
     for (let i = 0; i < 3; i++) this.#bit(p, [n.x * 3 + r() * 4, n.y * 3 + 1.5 + r() * 3, n.z * 3 + r() * 4], 0.025, 0, 0.3, [6, 3.2, 1], 0, 9);
   }
+  /** Metal on metal. */
+  sparks(p, n, count) { const r = () => Math.random() - 0.5; for (let i = 0; i < count; i++) this.#bit(p, [n.x * 3 + r() * 6, 1.5 + r() * 4, n.z * 3 + r() * 6], 0.03, 0, 0.35 + Math.random() * 0.25, [7, 3.6, 1.1], 0, 9); for (let i = 0; i < count / 3; i++) this.#bit(p, [r() * 3, 1 + r(), r() * 3], 0.06, 0.5, 0.6, [0.3, 0.3, 0.32], 0.35, 3); }
+  /** From a damaged engine: thin and grey, darker when it is bad. */
+  smoke(p, bad) { const r = () => Math.random() - 0.5, c = 0.34 - 0.2 * bad; this.#bit(p, [r() * 0.3, 1.1 + r() * 0.3, r() * 0.3], 0.16, 0.75, 1.5, [c, c, c], 0.22 + 0.16 * bad, -0.2); }
   /** A hit on a person shows as dust from the clothes, never as blood. */
   cloth(p) { const r = () => Math.random() - 0.5; for (let i = 0; i < 4; i++) this.#bit(p, [r() * 1.6, r(), r() * 1.6], 0.1, 0.6, 0.35, [0.5, 0.47, 0.42], 0.4, 0); }
 

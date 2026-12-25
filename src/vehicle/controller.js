@@ -19,6 +19,8 @@ export class VehicleController {
   constructor(world, tuning, surfaceAt) {
     this.world = world;
     this.response = 1; // steering response chosen in the settings
+    this.fit = 1; // 1 sound, less when damaged
+    this.before = new THREE.Vector3(); // velocity before the last blow
     this.t = tuning;
     this.surfaceAt = surfaceAt;
     this.body = world.createRigidBody(
@@ -51,7 +53,7 @@ export class VehicleController {
     this.body.setRotation(new THREE.Quaternion().setFromAxisAngle(UP, yaw), true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    Object.assign(this, { steer: 0, speed: 0, slip: 0, lean: 0, yawRate: 0, throttle: 0, airTime: 0, impact: 0, landing: 0, surface: 'road', gear: 0, rev: 0, accel: 0, brake: 0, pull: 0, curvature: 0, shift: 0 });
+    Object.assign(this, { steer: 0, speed: 0, slip: 0, lean: 0, yawRate: 0, throttle: 0, airTime: 0, impact: 0, landing: 0, surface: 'road', gear: 0, rev: 0, accel: 0, brake: 0, pull: 0, curvature: 0, shift: 0, bump: 0, bumpX: 0, bumpZ: 0, wobble: 0, down: 0 });
     this.velocity.set(0, 0, 0);
     this.sync();
     this.prevPosition.copy(this.position);
@@ -76,6 +78,10 @@ export class VehicleController {
     const vel = v.a.copy(body.linvel());
     // A sudden change that this controller did not cause is a collision.
     this.impact = Math.max(0, vel.distanceTo(this.velocity) - 1.2);
+    // The level part of it, and its direction: what was hit.
+    const bx = this.velocity.x - vel.x, bz = this.velocity.z - vel.z;
+    this.bump = Math.hypot(bx, bz);
+    if (this.bump > 1) { this.bumpX = bx / this.bump; this.bumpZ = bz / this.bump; this.before.copy(this.velocity); }
 
     v.up.set(0, 1, 0).applyQuaternion(this.rotation);
     v.fwd.set(0, 0, 1).applyQuaternion(this.rotation);
@@ -138,7 +144,7 @@ export class VehicleController {
       if (throttle > 0) {
         // Constant pull off the line, then constant power, fading out at the top speed.
         const pull = Math.min(t.launch, t.power / Math.max(Math.abs(vf), 1)) * (1 - (Math.max(vf, 0) / t.topSpeed) ** 4);
-        vf += Math.max(pull, 0) * throttle * Math.min(1, 0.45 + grip * 0.65) * dt;
+        vf += Math.max(pull, 0) * this.fit * throttle * Math.min(1, 0.45 + grip * 0.65) * dt;
       }
       if (input.brake > 0) {
         // Tyres share their grip between turning and stopping, so a leaning bike brakes more gently.
@@ -174,6 +180,8 @@ export class VehicleController {
     this.curvature = Math.min(curvature, this.curvature + tighten);
     let yawTarget = this.steer * this.curvature * vf;
     if (input.drift) yawTarget *= 1.35;
+    // Handlebars flutter for a moment after a knock.
+    if (this.wobble > 0.01) { this.wobble *= Math.exp(-3.2 * dt); this.flutter = (this.flutter ?? 0) + dt; yawTarget += Math.sin(this.flutter * 21) * this.wobble * 1.5; }
     this.yawRate = grounded ? damp(this.yawRate, yawTarget, 11, dt) : damp(this.yawRate, this.steer * 0.8, 1.2, dt);
 
     // --- Write back ---------------------------------------------------------------
@@ -197,7 +205,7 @@ export class VehicleController {
     this.throttle = damp(this.throttle, input.throttle, 9, dt);
     this.braking = input.brake > 0 && vf > 0.4;
     const leanTarget = clamp(Math.atan((this.yawRate * vf) / G) * 1.15, -t.maxLean, t.maxLean);
-    this.lean = damp(this.lean, grounded ? leanTarget : this.steer * 0.25, 7, dt);
+    this.lean = damp(this.lean, this.down ? this.down * 1.36 : grounded ? leanTarget : this.steer * 0.25, this.down ? 5 : 7, dt);
     for (const w of this.wheels) w.spin += ((w.z < 0 && input.drift ? 0.15 : 1) * vf * dt) / t.wheelRadius;
     this.#updateGearbox(dt);
   }

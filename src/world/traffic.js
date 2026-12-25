@@ -24,7 +24,7 @@ export class Traffic {
     this.timer = 0;
   }
 
-  #add(kind, x, z, yaw, color, fixed) {
+  add(kind, x, z, yaw, color, fixed) {
     const s = FLEET[kind], y = this.terrain.heightAt(x, z), world = this.world.game.physics.world;
     const body = world.createRigidBody((fixed ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.kinematicPositionBased()).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }));
     const collider = world.createCollider(RAPIER.ColliderDesc.cuboid(s.width / 2, s.height / 2 - 0.1, s.length / 2).setTranslation(0, s.height / 2 + 0.1, 0).setFriction(0.1), body);
@@ -41,20 +41,20 @@ export class Traffic {
 
   /** Leaves a bike standing in the street, for example the one the player got off. */
   park(kind, x, z, yaw, color) {
-    const item = this.#add(kind, x, z, yaw, color, true);
+    const item = this.add(kind, x, z, yaw, color, true);
     item.key = `left${(this.serial = (this.serial ?? 0) + 1)}`;
     item.lean = 0.12;
     this.parked.set(item.key, item);
     return item;
   }
 
-  #open(node, kind) { const { half, paving, kind: road } = node.street; return paving > 0 && road !== 'service' && half > (FLEET[kind].two ? 1.5 : kind === 'taxi' ? 2.3 : 3.2); }
+  open(node, kind) { const { half, paving, kind: road } = node.street; return paving > 0 && road !== 'service' && half > (FLEET[kind].two ? 1.5 : kind === 'taxi' ? 2.3 : 3.2); }
 
   /** The next point of the way: mostly straight on, sometimes a turn, never back if it can be helped. */
   #next(v, from, to) {
     const h = Math.atan2(to.x - from.x, to.z - from.z), options = [];
     for (const { to: n, d } of to.links) {
-      if (n === from || d < 0.3 || !this.#open(n, v.kind)) continue;
+      if (n === from || d < 0.3 || !this.open(n, v.kind)) continue;
       if (n.street.oneway && n.street === to.street && n.id < to.id) continue;
       const turn = Math.abs(wrap(Math.atan2(n.x - to.x, n.z - to.z) - h));
       if (v.runner && turn < 2.2) { const p = this.world.position; options.push([n, Math.exp(-turn) * n.street.half * Math.exp((Math.hypot(n.x - p.x, n.z - p.z) - Math.hypot(to.x - p.x, to.z - p.z)) * 0.3)]); } else if (turn < 2) options.push([n, Math.exp(-turn * 1.6) * (0.4 + n.street.half * 0.2)]);
@@ -67,11 +67,11 @@ export class Traffic {
   #spawn(first) {
     const kind = MIX[Math.floor(Math.random() * MIX.length)], { x, z } = this.world.position;
     for (let i = 0; i < 12; i++) {
-      const a = Math.random() * 6.28, d = first ? 20 + Math.random() * 130 : 90 + Math.random() * 80, near = this.streets.around(x + Math.sin(a) * d, z + Math.cos(a) * d, 16).filter((n) => this.#open(n, kind));
+      const a = Math.random() * 6.28, d = first ? 20 + Math.random() * 130 : 90 + Math.random() * 80, near = this.streets.around(x + Math.sin(a) * d, z + Math.cos(a) * d, 16).filter((n) => this.open(n, kind));
       const n = near[Math.floor(Math.random() * near.length)], next = n?.links.find((l) => l.d > 2)?.to;
-      if (!next || !this.#open(next, kind)) continue;
+      if (!next || !this.open(next, kind)) continue;
       if (this.moving.some((v) => Math.hypot(v.position.x - n.x, v.position.z - n.z) < 14) || (!first && this.world.visible(n.x, n.z, 120)) || Math.hypot(n.x - x, n.z - z) < 14) continue;
-      const v = this.#add(kind, n.x, n.z, Math.atan2(next.x - n.x, next.z - n.z), paintOf(kind, Math.random()), false);
+      const v = this.add(kind, n.x, n.z, Math.atan2(next.x - n.x, next.z - n.z), paintOf(kind, Math.random()), false);
       Object.assign(v, { from: n, to: next, top: (FLEET[kind].two ? 8.5 : 7) * (0.8 + Math.random() * 0.4), wait: 0 });
       const o = this.#lane(v, n);
       v.position.x = o.x; v.position.z = o.z;
@@ -83,7 +83,7 @@ export class Traffic {
   /** Somebody who rides away from the player, for a chase. */
   flee(kind, n, from) {
     const next = n.links.map((l) => l.to).reduce((a, q) => (Math.hypot(q.x - from.x, q.z - from.z) > Math.hypot(a.x - from.x, a.z - from.z) ? q : a));
-    const v = this.#add(kind, n.x, n.z, Math.atan2(next.x - n.x, next.z - n.z), [0.62, 0.27, 0.015], false);
+    const v = this.add(kind, n.x, n.z, Math.atan2(next.x - n.x, next.z - n.z), [0.62, 0.27, 0.015], false);
     Object.assign(v, { from: n, to: next, top: 11, wait: 0, runner: true });
     this.moving.push(v);
     return v;
@@ -116,7 +116,7 @@ export class Traffic {
       const h = Math.atan2(m.x - n.x, m.z - n.z), side = hash2(n.id, 1, 3) > 0.5 ? 1 : -1, o = (n.street.half + (n.street.half > 3 ? 0.35 : -0.35)) * side;
       const kind = hash2(n.id, 2, 3) > 0.45 ? 'scooter' : 'motorbike', px = n.x + Math.cos(h) * o, pz = n.z - Math.sin(h) * o;
       if (this.terrain.maskAt(px, pz).road < 6.9) continue; // would stand in a side street
-      const item = this.#add(kind, px, pz, h + (hash2(n.id, 4, 3) - 0.5) * 0.5 + side * 0.5, paintOf(kind, hash2(n.id, 5, 3)), true);
+      const item = this.add(kind, px, pz, h + (hash2(n.id, 4, 3) - 0.5) * 0.5 + side * 0.5, paintOf(kind, hash2(n.id, 5, 3)), true);
       item.key = n.id; item.lean = 0.12;
       this.parked.set(n.id, item);
     }
@@ -148,7 +148,10 @@ export class Traffic {
         if (ahead > -0.6 && ahead < 5 + v.speed * 1.1 && side < v.size.width / 2 + r) { want = Math.min(want, Math.max(0, (ahead - 1.1) * 1.3)); blocked = true; v.by = who; }
       };
       v.by = '';
-      if (v.push > 0) v.push -= dt; else for (const o of this.moving) if (o !== v && Math.cos(o.yaw - v.yaw) > -0.4) mind(o.position.x, o.position.z, o.size.width / 2 + 0.1, o.size.length / 2, 'traffic');
+      // Whoever has waited long enough pushes past everything but people.
+      const pushing = v.push > 0;
+      if (pushing) v.push -= dt; else for (const o of this.moving) if (o !== v && Math.cos(o.yaw - v.yaw) > -0.4) mind(o.position.x, o.position.z, o.size.width / 2 + 0.1, o.size.length / 2, 'traffic');
+      if (!pushing) for (const o of this.world.crashes.loose) mind(o.position.x, o.position.z, o.size.width / 2 + 0.2, o.size.length / 2, 'wreck');
       mind(p.x, p.z, 0.55, 0.3, 'player');
       if (!this.world.onFoot || this.world.game.vehicle) mind(this.world.game.vehicle.position.x, this.world.game.vehicle.position.z, 0.45, 0.8, 'bike');
       this.world.crowd?.near(v.position.x + fx * 4, v.position.z + fz * 4, 5, (c) => { if (c.mode !== 'down') mind(c.person.position.x, c.person.position.z, 0.12, 0, 'person'); });
@@ -178,7 +181,7 @@ export class Traffic {
     return best;
   }
 
-  refresh() { for (const v of [...this.moving]) if (!v.runner) this.remove(v); this.started = false; this.timer = 0; }
+  refresh() { for (const v of [...this.moving, ...this.world.crashes.loose]) if (!v.runner) this.remove(v); this.started = false; this.timer = 0; }
 
   dispose() { for (const v of [...this.fleet.items]) this.remove(v); this.fleet.dispose(); }
 }

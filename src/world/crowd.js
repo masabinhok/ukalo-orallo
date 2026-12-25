@@ -58,7 +58,7 @@ export class Crowd {
   /** Shots and explosions of temper: everyone within `r` metres runs. */
   scare(x, z, r) {
     this.near(x, z, r, (c) => {
-      if (c.role || c.mode === 'down') return;
+      if (c.role || c.mode === 'down' || c.mode === 'dazed') return;
       c.person.act = null;
       c.mode = Math.random() < 0.13 ? 'cower' : 'flee';
       c.timer = 9 + Math.random() * 9;
@@ -73,7 +73,7 @@ export class Crowd {
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     this.near(p.x, p.z, reach, (c) => {
       const b = c.person.position, dx = b.x - p.x, dz = b.z - p.z, ahead = dx * fx + dz * fz, left = dx * fz - dz * fx;
-      if (c.role || c.mode === 'down' || c.mode === 'cower' || ahead < 0.5 || Math.abs(left) > 1.9) return;
+      if (c.role || c.mode === 'down' || c.mode === 'dazed' || c.mode === 'cower' || ahead < 0.5 || Math.abs(left) > 1.9) return;
       const s = left >= 0 ? 1 : -1;
       c.aside = 0.5 + (1.9 - Math.abs(left)) / 2.6; c.asideYaw = Math.atan2(fz * s, -fx * s);
       c.person.act = null;
@@ -102,6 +102,8 @@ export class Crowd {
     const b = c.person;
     c.timer -= dt;
     if (c.mode === 'down') { b.speed = 0; return; }
+    if (c.mode === 'dazed') { b.speed = 0; if (c.timer > 0) return; if (c.grudge) { b.fallen = false; this.world.combat.anger(c); return; } c.mode = 'flee'; c.timer = 9; }
+    b.fallen = false;
     if (c.mode === 'idle' || c.mode === 'cower') {
       b.speed = 0;
       if (c.timer < 0) { b.act = null; c.mode = 'walk'; }

@@ -42,6 +42,7 @@ export class VehicleVisual {
   update(vehicle, alpha, dt) {
     vehicle.interpolate(alpha, this.root.position, this.root.quaternion);
     this.leaner.rotation.z = -vehicle.lean;
+    this.leaner.position.y = Math.max(0, Math.abs(vehicle.lean) - 0.95) * 0.5; // lying on its side, it rests on the bars
     const k = 1 - Math.exp(-18 * dt);
     const [f, r] = vehicle.wheels;
     this.heave += ((f.compression + r.compression) * -0.3 - this.heave) * k;

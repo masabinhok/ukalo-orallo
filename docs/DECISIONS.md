@@ -47,3 +47,7 @@
 - 2026-12-25 — Between the lamps a faint blue light stays on at night, so that fights in the dark are fair.
 - 2026-12-25 — The map took over M, the usual key for it; sound on or off moved to N. Keys saved by an older version are carried over, and a new action takes the first free key when its own is taken.
 - 2026-12-25 — A route set on the map comes before the way to the next mission until the player arrives; the mission stays marked.
+- 2026-12-25 — Traffic stays on its fixed paths and becomes a free physics body only when struck, then returns to its path or is left: cheap, and it cannot jam the city.
+- 2026-12-25 — Falls and damage exist only in the open world. The rides and time trials keep their handling, so old best times stay fair.
+- 2026-12-25 — A damaged vehicle loses up to half its pull but never stops, so nobody is stranded far from a workshop.
+- 2026-12-25 — Beside temples nobody is thrown, struck or hurt by vehicles either.

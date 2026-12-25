@@ -1,0 +1,159 @@
+import * as THREE from 'three';
+import { RAPIER } from '../core/physics.js';
+import { hash2 } from '../levels/fields.js';
+import { Fleet, FLEET } from './fleet.js';
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const PAINTS = { motorbike: [[0.24, 0.016, 0.012], [0.02, 0.02, 0.024], [0.02, 0.06, 0.2], [0.3, 0.3, 0.3]], scooter: [[0.045, 0.16, 0.19], [0.5, 0.48, 0.44], [0.3, 0.03, 0.05], [0.3, 0.2, 0.03]], taxi: [[0.62, 0.61, 0.58]], micro: [[0.6, 0.6, 0.56], [0.12, 0.3, 0.2], [0.55, 0.42, 0.3]], truck: [[0.5, 0.13, 0.03], [0.06, 0.16, 0.36], [0.06, 0.25, 0.12]] };
+const MIX = ['motorbike_rider', 'motorbike_rider', 'scooter_rider', 'scooter_rider', 'scooter_rider', 'taxi', 'taxi', 'micro', 'truck'];
+const paintOf = (kind, r) => { const p = PAINTS[kind.split('_')[0]]; return p[Math.floor(r * p.length)]; };
+
+/** Vehicles that drive through the streets on the left, and bikes parked along them. */
+export class Traffic {
+  static async create(world) { return new Traffic(world, await Fleet.load(world.game.level.env)); }
+
+  constructor(world, fleet) {
+    this.world = world;
+    this.fleet = fleet;
+    this.streets = world.game.level.streets;
+    this.terrain = world.game.level.terrain;
+    this.count = Math.round(6 + 15 * world.game.engine.quality.scatter);
+    this.moving = [];
+    this.parked = new Map(); // by the point of the street where they stand
+    this.taken = new Set();
+    this.timer = 0;
+  }
+
+  #add(kind, x, z, yaw, color, fixed) {
+    const s = FLEET[kind], y = this.terrain.heightAt(x, z), world = this.world.game.physics.world;
+    const body = world.createRigidBody((fixed ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.kinematicPositionBased()).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }));
+    const collider = world.createCollider(RAPIER.ColliderDesc.cuboid(s.width / 2, s.height / 2 - 0.1, s.length / 2).setTranslation(0, s.height / 2 + 0.1, 0).setFriction(0.1), body);
+    const item = { kind, position: new THREE.Vector3(x, y, z), yaw, pitch: 0, lean: 0, color, body, collider, speed: 0, size: s, hp: s.two ? 60 : 200 };
+    this.fleet.items.add(item);
+    return item;
+  }
+  remove(item) {
+    this.fleet.items.delete(item);
+    this.world.game.physics.world.removeRigidBody(item.body);
+    this.moving = this.moving.filter((v) => v !== item);
+    if (item.key !== undefined) this.parked.delete(item.key);
+  }
+
+  /** Leaves a bike standing in the street, for example the one the player got off. */
+  park(kind, x, z, yaw, color) {
+    const item = this.#add(kind, x, z, yaw, color, true);
+    item.key = `left${(this.serial = (this.serial ?? 0) + 1)}`;
+    item.lean = 0.12;
+    this.parked.set(item.key, item);
+    return item;
+  }
+
+  #open(node, kind) { const { half, paving, kind: road } = node.street; return paving > 0 && road !== 'service' && half > (FLEET[kind].two ? 1.5 : kind === 'taxi' ? 2.3 : 3.2); }
+
+  /** The next point of the way: mostly straight on, sometimes a turn, never back if it can be helped. */
+  #next(v, from, to) {
+    const h = Math.atan2(to.x - from.x, to.z - from.z), options = [];
+    for (const { to: n, d } of to.links) {
+      if (n === from || d < 0.3 || !this.#open(n, v.kind)) continue;
+      if (n.street.oneway && n.street === to.street && n.id < to.id) continue;
+      const turn = Math.abs(wrap(Math.atan2(n.x - to.x, n.z - to.z) - h));
+      if (turn < 2) options.push([n, Math.exp(-turn * 1.6) * (0.4 + n.street.half * 0.2)]);
+    }
+    let r = Math.random() * options.reduce((s, o) => s + o[1], 0);
+    for (const [n, w] of options) if ((r -= w) <= 0) return n;
+    return from;
+  }
+
+  #spawn(first) {
+    const kind = MIX[Math.floor(Math.random() * MIX.length)], { x, z } = this.world.position;
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * 6.28, d = first ? 20 + Math.random() * 130 : 90 + Math.random() * 80, near = this.streets.around(x + Math.sin(a) * d, z + Math.cos(a) * d, 16).filter((n) => this.#open(n, kind));
+      const n = near[Math.floor(Math.random() * near.length)], next = n?.links.find((l) => l.d > 2)?.to;
+      if (!next || !this.#open(next, kind)) continue;
+      if (this.moving.some((v) => Math.hypot(v.position.x - n.x, v.position.z - n.z) < 14) || (!first && this.world.visible(n.x, n.z, 120)) || Math.hypot(n.x - x, n.z - z) < 14) continue;
+      const v = this.#add(kind, n.x, n.z, Math.atan2(next.x - n.x, next.z - n.z), paintOf(kind, Math.random()), false);
+      Object.assign(v, { from: n, to: next, top: (FLEET[kind].two ? 8.5 : 7) * (0.8 + Math.random() * 0.4), wait: 0 });
+      const o = this.#lane(v, n);
+      v.position.x = o.x; v.position.z = o.z;
+      this.moving.push(v);
+      return;
+    }
+  }
+
+  /** The point beside `node` in the left lane of someone who comes from `v.from`. */
+  #lane(v, node) {
+    const h = Math.atan2(v.to.x - v.from.x, v.to.z - v.from.z), o = Math.min(node.street.half * (FLEET[v.kind].two ? 0.55 : 0.46), 3.6);
+    return { x: node.x + Math.cos(h) * o, z: node.z - Math.sin(h) * o };
+  }
+
+  #parkedAround() {
+    const { x, z } = this.world.position;
+    for (const n of this.streets.around(x, z, 110)) {
+      if (this.parked.has(n.id) || this.taken.has(n.id) || this.parked.size > 34 || n.street.half < 1.9 || n.street.kind === 'trunk' || hash2(n.id, 7, 3) > 0.085) continue;
+      const m = n.links.find((l) => l.to.street === n.street)?.to;
+      if (!m || Math.hypot(n.x - x, n.z - z) < 4) continue;
+      const h = Math.atan2(m.x - n.x, m.z - n.z), side = hash2(n.id, 1, 3) > 0.5 ? 1 : -1, o = (n.street.half + (n.street.half > 3 ? 0.35 : -0.35)) * side;
+      const kind = hash2(n.id, 2, 3) > 0.45 ? 'scooter' : 'motorbike', px = n.x + Math.cos(h) * o, pz = n.z - Math.sin(h) * o;
+      if (this.terrain.maskAt(px, pz).road < 6.9) continue; // would stand in a side street
+      const item = this.#add(kind, px, pz, h + (hash2(n.id, 4, 3) - 0.5) * 0.5 + side * 0.5, paintOf(kind, hash2(n.id, 5, 3)), true);
+      item.key = n.id; item.lean = 0.12;
+      this.parked.set(n.id, item);
+    }
+    for (const item of [...this.parked.values()]) if (Math.hypot(item.position.x - x, item.position.z - z) > 150) this.remove(item);
+  }
+
+  step(dt) {
+    const p = this.world.position, first = !this.started;
+    this.started = true;
+    if ((this.timer -= dt) <= 0) {
+      this.timer = 0.4;
+      this.#parkedAround();
+      for (const v of [...this.moving]) { const d = Math.hypot(v.position.x - p.x, v.position.z - p.z); if (d > 230 || (d > 60 && v.wait > 9 && !this.world.visible(v.position.x, v.position.z, 150))) this.remove(v); }
+      for (let i = first ? this.count : 2; i-- > 0 && this.moving.length < this.count;) this.#spawn(first);
+    }
+    const danger = this.world.danger;
+    for (const v of this.moving) {
+      const aim = this.#lane(v, v.to), dx = aim.x - v.position.x, dz = aim.z - v.position.z, left = Math.hypot(dx, dz);
+      if (left < 2.2 + v.speed * 0.25 || Math.abs(wrap(Math.atan2(dx, dz) - v.yaw)) > 1.9 && left < 8) { const n = this.#next(v, v.from, v.to); v.from = v.to; v.to = n; }
+      const bend = wrap(Math.atan2(dx, dz) - v.yaw), fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+      let want = Math.min(v.top, Math.max(1.4, v.top * (1.15 - Math.abs(bend) * 0.75)), 2.4 + v.to.street.half * 2);
+      // Scared drivers speed away from shots.
+      if (danger && Math.hypot(danger.x - v.position.x, danger.z - v.position.z) < 45) want = Math.max(want, v.top * 1.4 * Math.max(0.4, 1 - Math.abs(bend)));
+      let blocked = false;
+      const mind = (x, z, r, own = 0, who = '') => {
+        const ax = x - v.position.x, az = z - v.position.z, ahead = ax * fx + az * fz - v.size.length / 2 - own, side = Math.abs(ax * fz - az * fx);
+        if (ahead > -0.6 && ahead < 5 + v.speed * 1.1 && side < v.size.width / 2 + r) { want = Math.min(want, Math.max(0, (ahead - 1.1) * 1.3)); blocked = true; v.by = who; }
+      };
+      v.by = '';
+      if (v.push > 0) v.push -= dt; else for (const o of this.moving) if (o !== v && Math.cos(o.yaw - v.yaw) > -0.4) mind(o.position.x, o.position.z, o.size.width / 2 + 0.1, o.size.length / 2, 'traffic');
+      mind(p.x, p.z, 0.55, 0.3, 'player');
+      if (!this.world.onFoot || this.world.game.vehicle) mind(this.world.game.vehicle.position.x, this.world.game.vehicle.position.z, 0.45, 0.8, 'bike');
+      this.world.crowd?.near(v.position.x + fx * 4, v.position.z + fz * 4, 5, (c) => { if (c.mode !== 'down') mind(c.person.position.x, c.person.position.z, 0.12, 0, 'person'); });
+      v.speed += THREE.MathUtils.clamp(want - v.speed, -9 * dt, 2.6 * dt);
+      v.wait = v.speed < 0.4 ? v.wait + dt : 0;
+      // Two that wait for each other: one squeezes past. Horns first.
+      if (blocked && v.wait > 1.6 && !v.honked) { v.honked = true; this.world.sound?.('horn', v.position, v.size.two ? 1.25 : 0.9); }
+      if (v.wait > 4 + (v.to.id % 5)) { v.push = 2.5; v.wait = 0; }
+      if (v.speed > 2) v.honked = false;
+      const turn = THREE.MathUtils.clamp(bend * 2.6, -1.9, 1.9) * Math.min(1, v.speed / 1.6);
+      v.yaw += turn * dt;
+      v.position.x += Math.sin(v.yaw) * v.speed * dt;
+      v.position.z += Math.cos(v.yaw) * v.speed * dt;
+      const e = v.size.length * 0.36, a = this.terrain.heightAt(v.position.x + fx * e, v.position.z + fz * e), b = this.terrain.heightAt(v.position.x - fx * e, v.position.z - fz * e);
+      v.position.y = (a + b) / 2;
+      v.pitch = -Math.atan2(a - b, 2 * e);
+      v.lean += ((v.size.two ? turn * v.speed * 0.075 : -turn * v.speed * 0.006) - v.lean) * Math.min(1, 6 * dt);
+      v.body.setNextKinematicTranslation(v.position);
+      v.body.setNextKinematicRotation({ x: 0, y: Math.sin(v.yaw / 2), z: 0, w: Math.cos(v.yaw / 2) });
+    }
+  }
+
+  /** The closest two-wheeler that can be taken from here. */
+  bikeNear(p) {
+    let best = null, d = 2.3;
+    for (const v of this.fleet.items) { const q = Math.hypot(v.position.x - p.x, v.position.z - p.z); if (v.size.two && q < d && v.speed < 5) { d = q; best = v; } }
+    return best;
+  }
+
+  dispose() { for (const v of [...this.fleet.items]) this.remove(v); this.fleet.dispose(); }
+}

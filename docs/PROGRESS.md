@@ -41,7 +41,8 @@ Milestone 2 finished on 2026-12-25. Final frame rates at 1080p are in the README
 
 - [x] A. City: 53,189 houses and 408 km of streets, shops, temples, poles and cables, rivers, parks; a 6 km time trial. Intel Low 60 fps at full resolution, Medium 60 at 60 %, RTX 4060 High 60
 - [x] B. On foot (walk, run, jump, crouch, mouse camera), and on and off the motorbike and scooter
-- [ ] C. People and traffic
+- [x] C. People and traffic: crowds that walk, talk, flee and cower; traffic on the left; any motorbike or scooter can be taken
+  - Open: Medium on the Intel chip read 60 fps at 60 % resolution while Firefox was busy on the same machine. Measure again alone.
 - [ ] D. Fighting, health, police
 - [ ] E. Missions, money, shops, saving
 - [ ] F. Day and night, sound, menus, checks, deployment

@@ -32,7 +32,7 @@ const skinned = (shader, texture) => {
 };
 
 /** Model files pack coordinates into small numbers between -1 and 1; this writes them out in metres. */
-function unpacked(g, matrix) {
+export function unpacked(g, matrix) {
   const out = new THREE.BufferGeometry(), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(matrix);
   for (const k of ['position', 'normal']) {
     const a = g.attributes[k], f = new Float32Array(a.count * 3);

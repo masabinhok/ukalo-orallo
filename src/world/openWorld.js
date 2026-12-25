@@ -3,12 +3,23 @@ import { RAPIER } from '../core/physics.js';
 import { Bodies, Person, dress } from '../people/bodies.js';
 import { Walker } from '../people/walker.js';
 import { FootCamera } from '../people/footCamera.js';
+import { loadModel } from '../core/models.js';
+import { Crowd } from './crowd.js';
+import { Traffic } from './traffic.js';
 
 const WALK = 1.7, RUN = 5.4, CROUCH = 1.2;
 
 /** The open world: the player on foot, and everything that lives in the city around them. */
 export class OpenWorld {
-  static async create(game) { return new OpenWorld(game, await Bodies.load(game.level.env)); }
+  static async create(game) {
+    // Both bikes are loaded now, so that taking one in the street does not wait for a download.
+    const [bodies] = await Promise.all([Bodies.load(game.level.env), loadModel('motorbike'), loadModel('scooter')]);
+    const world = new OpenWorld(game, bodies);
+    world.traffic = await Traffic.create(world);
+    game.engine.scene.add(world.traffic.fleet.group);
+    world.crowd = new Crowd(world);
+    return world;
+  }
 
   constructor(game, bodies) {
     this.game = game;
@@ -65,13 +76,44 @@ export class OpenWorld {
     return hit ? hit.timeOfImpact : 1;
   };
 
+  /** Could the player see this place right now? Things appear and vanish only where nobody looks. */
+  visible(x, z, far) {
+    const { camera } = this.game.engine, dx = x - camera.position.x, dz = z - camera.position.z, d = Math.hypot(dx, dz);
+    const f = (this.fwd ??= new THREE.Vector3()).set(0, 0, -1).applyQuaternion(camera.quaternion), l = Math.hypot(f.x, f.z) || 1;
+    return d < 12 || (d < far && (dx * f.x + dz * f.z) / (d * l) > 0.5);
+  }
+
+  /** Takes a parked bike, or pulls the rider off a moving one. */
+  async #take(item) {
+    if (this.taking) return;
+    this.taking = true;
+    const { game, traffic } = this, id = item.kind.split('_')[0], { x, z } = item.position, { yaw } = item, old = game.vehicle.position, stolen = item.kind.endsWith('_rider');
+    traffic.park(game.vehicleId, old.x, old.z, game.vehicleYaw, this.paint ?? (game.vehicleId === 'scooter' ? [0.045, 0.16, 0.19] : [0.24, 0.016, 0.012]));
+    if (typeof item.key === 'number') traffic.taken.add(item.key);
+    this.paint = item.color;
+    traffic.remove(item);
+    if (stolen) {
+      const c = this.crowd.add('jacket', x - Math.cos(yaw) * 1.1, z + Math.sin(yaw) * 1.1, { yaw });
+      c.from = this.streets.nearest(x, z); c.to = c.from.links[0].to;
+      Object.assign(c, { mode: 'flee', timer: 14, fear: { x, z } });
+    }
+    await game.setVehicle(id);
+    game.visual.setPaint(this.paint);
+    game.respawn({ x, z, yaw });
+    this.#mount();
+    this.taking = false;
+    this.onTheft?.(stolen);
+  }
+
+  get streets() { return this.game.level.streets; }
+
   get canMount() {
     const v = this.game.vehicle.position, p = this.walker.position;
     return this.onFoot && Math.hypot(v.x - p.x, v.z - p.z) < 2.4 && Math.abs(v.y - p.y) < 1.5;
   }
 
   action(name) {
-    if (name === 'use') { if (this.canMount) this.#mount(); else if (!this.onFoot) this.#dismount(); return true; }
+    if (name === 'use') { if (this.canMount) this.#mount(); else if (this.bike) this.#take(this.bike); else if (!this.onFoot) this.#dismount(); return true; }
     if (!this.onFoot && name === 'reset') return false;
     if (name === 'crouch' && this.onFoot) { this.crouched = !this.crouched; return true; }
     return this.onFoot && name === 'camera';
@@ -105,6 +147,22 @@ export class OpenWorld {
       this.move.set((s * f + c * l) * k, 0, (c * f - s * l) * k);
       walker.step(dt, this.move, { jump: input.drift && !this.crouched });
     }
+    this.bike = this.onFoot && !this.canMount ? this.traffic.bikeNear(walker.position) : null;
+    this.traffic.step(dt);
+    this.crowd.step(dt);
+    this.#collisions();
+  }
+
+  /** People hit by the player's bike fall over. */
+  #collisions() {
+    const v = this.game.vehicle, speed = Math.abs(v.speed);
+    if (this.onFoot || speed < 4) return;
+    this.crowd.near(v.position.x, v.position.z, 0.95, (c) => {
+      if (c.mode === 'down') return;
+      c.mode = 'down'; c.timer = 25; c.hp = 0;
+      c.person.act = null; c.person.fallen = true; c.person.back = Math.random() < 0.5;
+      this.crowd.scare(v.position.x, v.position.z, 18);
+    });
   }
 
   frame(dt, alpha) {
@@ -116,15 +174,20 @@ export class OpenWorld {
     }
     player.animate(dt);
     this.bodies.update(game.engine.camera);
+    this.traffic.fleet.update(game.engine.camera);
   }
 
-  get hint() { return this.canMount ? ['use', `Ride the ${game_label(this.game)}`] : null; }
+  get hint() {
+    if (this.canMount) return ['use', `Ride your ${this.game.vehicleId}`];
+    return this.bike ? ['use', `Take the ${this.bike.kind.split('_')[0]}`] : null;
+  }
 
   dispose() {
-    this.game.engine.scene.remove(this.bodies.group);
+    this.game.engine.scene.remove(this.bodies.group, this.traffic.fleet.group);
+    this.crowd.dispose();
+    this.traffic.dispose();
     this.walker.dispose();
     this.bodies.dispose();
     this.game.visual?.setRider(true);
   }
 }
-const game_label = (game) => (game.vehicleId === 'scooter' ? 'scooter' : 'motorbike');

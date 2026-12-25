@@ -37,3 +37,5 @@
 - 2026-12-25 — Rivers are crossed on solid causeways instead of bridges, because the ground is one height per point.
 - 2026-12-25 — The camera key moved from C to V and C is crouch, as players of such games expect. R reloads on foot and still means "back to the road" while riding.
 - 2026-12-25 — People have eleven stiff limbs moved by formulas, not recorded animation: free motion data with a clear licence is rare, and formulas blend walking, aiming and falling without extra downloads.
+- 2026-12-25 — Kathmandu uses two shadow layers and 70 % of the shadow distance: streets are narrow, and it saves about 50 draw calls on High.
+- 2026-12-25 — People and vehicles exist only around the player and appear or vanish only out of sight; the numbers follow the graphics setting.

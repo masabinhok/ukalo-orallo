@@ -10,6 +10,7 @@ import { Dust } from '../vehicle/dust.js';
 import { Race } from '../race/race.js';
 import { GateMarkers } from '../race/gates.js';
 import { Hud } from '../ui/hud.js';
+import { OpenWorld } from '../world/openWorld.js';
 import { createPracticeLevel } from '../levels/practice.js';
 import { createMustangLevel } from '../levels/mustang.js';
 import { createHighwayLevel } from '../levels/bpHighway.js';
@@ -38,6 +39,9 @@ export class Game {
   emit(name, detail) { this.events.dispatchEvent(new CustomEvent(name, { detail })); }
   on(name, fn) { this.events.addEventListener(name, (e) => fn(e.detail)); }
 
+  /** The place the game is about: the vehicle, or the player on foot. */
+  get focus() { return this.open ? this.open.position : this.vehicle.position; }
+
   get riding() { return this.state === 'riding' || this.state === 'paused'; }
 
   async loadLevel(id, force = false) {
@@ -56,6 +60,7 @@ export class Game {
 
   unload() {
     if (!this.level) return;
+    this.leaveWorld();
     this.#removeVehicle();
     this.engine.scene.remove(this.gates.group, this.dust.points);
     this.dust.dispose();
@@ -85,6 +90,7 @@ export class Game {
 
   /** Rebuilds the level with new graphics settings and puts the rider back where they were. */
   async setQuality(name) {
+    const world = this.open?.save();
     const { position, rotation } = this.vehicle, race = this.race;
     const f = new THREE.Vector3(0, 0, 1).applyQuaternion(rotation);
     const pose = { x: position.x, z: position.z, yaw: Math.atan2(f.x, f.z) };
@@ -95,10 +101,25 @@ export class Game {
     await this.setVehicle(this.vehicleId);
     this.respawn(pose);
     this.gates.show(race);
+    if (world) {
+      this.open = await OpenWorld.create(this);
+      this.input.captures = true;
+      this.hud.setOpen(this.open);
+      this.open.restore(world);
+    }
+  }
+
+  leaveWorld() {
+    this.open?.dispose();
+    this.open = null;
+    this.input.captures = false;
+    this.input.release();
+    this.hud.setOpen(null);
   }
 
   /** Parks the vehicle at a good spot and lets the camera drift around it, behind the menus. */
   showcase() {
+    this.leaveWorld();
     this.race = null;
     this.gates.show(null);
     this.hud.visible = false;
@@ -136,8 +157,10 @@ export class Game {
     this.stuck = 0;
   }
 
-  /** mode: 'free' or 'trial' */
-  start(mode) {
+  /** mode: 'free', 'trial' or, in Kathmandu, 'open' */
+  async start(mode) {
+    this.leaveWorld();
+    const open = mode === 'open' ? await OpenWorld.create(this) : null;
     this.mode = mode;
     this.cinematic = null;
     this.camera.first = true;
@@ -147,6 +170,13 @@ export class Game {
       : null;
     this.respawn(this.level.spawn);
     this.gates.show(this.race);
+    if (open) {
+      this.open = open;
+      this.input.captures = true;
+      this.hud.setOpen(open);
+      open.start();
+      this.input.capture();
+    }
     this.hud.visible = true;
     this.input.enabled = true;
     this.state = 'riding';
@@ -156,6 +186,7 @@ export class Game {
   setState(state) {
     this.state = state;
     this.input.enabled = state === 'riding';
+    if (state === 'riding') this.input.capture(); else this.input.release();
     this.emit('state', state);
   }
 
@@ -163,6 +194,7 @@ export class Game {
   recover() {
     if (this.race?.state === 'countdown') return;
     let spot;
+    if (this.open?.onFoot) return;
     if (this.race) spot = this.race.passed ? this.race.gates[this.race.passed % this.race.gates.length] : this.level.spawn;
     else spot = this.nearestRoad(this.vehicle.position);
     this.respawn(spot);
@@ -185,6 +217,7 @@ export class Game {
     if (name === 'mute') this.emit('mute');
     if (['up', 'down', 'left', 'right', 'press', 'back'].includes(name) && this.state !== 'riding') this.emit('menu', name);
     if (this.state !== 'riding') return;
+    if (this.open?.action(name)) return;
     if (name === 'camera') this.camera.toggle();
     if (name === 'reset') this.recover();
   }
@@ -197,10 +230,12 @@ export class Game {
   tick(dt) {
     const input = this.input.poll();
     const waiting = this.race?.state === 'countdown' || this.state !== 'riding';
-    const v = this.vehicle;
+    const v = this.vehicle, walking = this.open?.onFoot;
+    if (input.walk) { input.throttle = Math.max(walking ? 0 : input.throttle, walking ? input.walk : 0); if (walking) input.brake = Math.max(0, -input.walk); }
     v.response = this.settings.steering;
-    this.level.tick?.(v.position);
-    v.step(dt, waiting ? this.#waitingInput() : input);
+    this.level.tick?.(this.focus);
+    v.step(dt, waiting || walking ? this.#waitingInput() : input);
+    if (this.state === 'riding') this.open?.tick(dt, input);
     if (waiting && this.race?.state === 'countdown') v.rev = Math.max(v.rev, input.throttle * 0.6);
     if (this.state === 'riding' && this.race) {
       const event = this.race.step(dt, v.position);
@@ -211,10 +246,10 @@ export class Game {
       }
     }
     // Leaving the map or falling through it puts the rider back on the road.
-    const p = v.position, b = this.level.bound;
+    const p = this.focus, b = this.level.bound;
     if (Math.abs(p.x) > b || Math.abs(p.z) > b || p.y < this.level.terrain.heightAt(p.x, p.z) - 3) {
       this.hud.toast('Edge of the map');
-      this.recover();
+      if (walking) this.open.turnBack(); else this.recover();
     }
   }
 
@@ -233,16 +268,17 @@ export class Game {
     visual.update(vehicle, alpha, dt);
     this.pose.position.copy(visual.root.position);
     this.pose.quaternion.copy(visual.root.quaternion);
+    if (this.state !== 'paused') this.open?.frame(dt, alpha);
     if (this.cinematic) this.cinematic(engine.camera, dt, this);
-    else {
+    else if (!this.open?.onFoot) {
       camera.update(dt, { ...this.pose, speed: vehicle.speed, lean: vehicle.lean, head: visual.head, impact: vehicle.impact, surface: vehicle.surface },
         (x, z) => level.terrain.heightAt(x, z), (from, to) => this.#freePath(from, to));
     }
-    visual.setHelmetView?.(camera.mode === 'helmet' && !this.cinematic);
+    visual.setHelmetView?.(camera.mode === 'helmet' && !this.cinematic && !this.open?.onFoot);
     if (this.state !== 'paused') this.dust.update(dt, vehicle, visual);
     level.update(dt, engine.camera, vehicle);
     level.env.update(dt);
-    if (this.hud.el.hidden === false) this.hud.update({ vehicle, race: this.race, yaw: this.vehicleYaw });
+    if (this.hud.el.hidden === false) this.hud.update({ vehicle, race: this.race, open: this.open, position: this.focus, yaw: this.open?.onFoot ? this.open.camera.yaw : this.vehicleYaw });
     this.emit('frame', dt);
     engine.keepPace(dt);
     engine.render(dt);

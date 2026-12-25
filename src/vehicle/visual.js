@@ -79,6 +79,9 @@ export class VehicleVisual {
     fore.updateMatrixWorld(true);
   }
 
+  /** Without a rider the vehicle is parked. */
+  setRider(on) { this.rider.visible = on; const hands = this.chassis.getObjectByName('Hands'); if (hands) hands.visible = on; }
+
   setHelmetView(on) { this.headNode.visible = !on; }
 
   dispose() {

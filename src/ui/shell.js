@@ -128,7 +128,8 @@ export class Shell {
     return `<main class="title">
       <h1><span class="wordmark" lang="ne">उकालो ओरालो</span><span class="latin">Ukalo Orallo</span></h1>
       <nav class="menu">
-        <button data-do="mode" data-value="free" data-first>Free ride</button>
+        <button data-do="start" data-value="open" data-first>Kathmandu</button>
+        <button data-do="mode" data-value="free">Free ride</button>
         <button data-do="mode" data-value="trial">Time trial</button>
         <button data-do="show" data-value="settings">Settings</button>
       </nav>
@@ -177,7 +178,7 @@ export class Shell {
       graphics: () => `${this.#segments('quality', Object.entries(QUALITIES).map(([k, [l]]) => [k, l]), 'Quality')}<p class="blurb">${QUALITIES[settings.quality][1]}.</p>
         ${this.#toggle('steadyFps', 'Steady frame rate', 'Lowers the resolution when the game slows down')}<p class="chip">Drawing with ${esc(this.actions.chip())}. If your computer has a faster graphics card, choose it for this browser in the system settings.</p>`,
       sound: () => this.#slider('volume', 'Everything') + this.#slider('engineVolume', 'Engine') + this.#slider('worldVolume', 'Wind, tyres, bells and birds'),
-      riding: () => this.#slider('steering', 'Steering response', 50, 150) + this.#toggle('cameraMotion', 'Camera vibration', 'The view trembles a little at speed'),
+      riding: () => this.#slider('steering', 'Steering response', 50, 150) + this.#slider('lookSpeed', 'Mouse speed on foot', 30, 250) + this.#toggle('cameraMotion', 'Camera vibration', 'The view trembles a little at speed'),
       keys: () => `<ul class="keys">${Object.entries(BINDABLE).map(([k, [label]]) => `<li><span>${label}</span><button data-do="bind" data-value="${k}" aria-label="${label}: ${keyName(settings.keys[k])}. Change key" class="${this.binding === k ? 'wait' : ''}">${this.binding === k ? 'Press a key' : esc(keyName(settings.keys[k]))}</button></li>`).join('')}</ul>
         <p class="blurb" role="status">${esc(this.notice || 'The arrow keys always steer, accelerate and brake. Esc or P pauses.')}</p><button class="plain" data-do="resetKeys">Reset all keys</button>
         <h3>Gamepad</h3><dl class="pad">${PAD.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`,

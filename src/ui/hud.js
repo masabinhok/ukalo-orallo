@@ -13,6 +13,7 @@ export class Hud {
       <div class="hud-route"><svg viewBox="-6 -8 ${W + 12} ${H + 14}" aria-hidden="true"><path class="base" data-r="line"/><path class="done" data-r="done"/><g data-r="ticks"></g><circle r="5" data-r="dot"/></svg><span data-r="alt"></span></div>
       <div class="hud-center" data-r="center" role="status"></div>
       <div class="hud-toast" data-r="toast" role="status"></div>
+      <div class="hud-hint" data-r="hint"></div>
       <canvas class="hud-map" width="${MAP}" height="${MAP}" data-r="map"></canvas>
       <div class="hud-speed"><div><b data-r="speed">0</b><span>km/h</span></div><div class="hud-revs"><i data-r="revs"></i></div><em data-r="gear"></em></div>`;
     parent.append(this.el);
@@ -46,6 +47,9 @@ export class Hud {
     return [(d[i] / length) * W, H - ((y[i] - min) / (max - min || 1)) * H];
   }
 
+  /** Shows the parts of the display that belong to the open world. */
+  setOpen(open) { this.el.classList.toggle('open', !!open); if (!open) this.#text('hint', ''); }
+
   toast(text, seconds = 2.2) {
     this.#text('toast', text);
     this.r.toast.classList.add('on');
@@ -53,8 +57,10 @@ export class Hud {
     this.toastTimer = setTimeout(() => this.r.toast.classList.remove('on'), seconds * 1000);
   }
 
-  update({ vehicle, race, yaw }) {
-    const { r } = this, p = vehicle.position;
+  update({ vehicle, race, open, yaw, position }) {
+    const { r } = this, p = position ?? vehicle.position;
+    this.el.classList.toggle('walking', !!open?.onFoot);
+    if (open) { const h = open.hint; this.#text('hint', h ? `${this.keyOf(h[0])}  ${h[1]}` : ''); }
     this.#text('speed', String(Math.round(vehicle.kmh)));
     r.revs.style.transform = `scaleX(${vehicle.rev.toFixed(3)})`;
     this.#text('gear', vehicle.t.gears.length === 1 ? 'Automatic' : vehicle.speed < -0.2 ? 'Reverse' : `Gear ${vehicle.gear + 1}`);

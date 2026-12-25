@@ -35,3 +35,5 @@
 - 2026-12-25 — Violence without gore, invented gangs only, and temple grounds are free of fighting, in keeping with the respect rule.
 - 2026-12-25 — House fronts are drawn in one shader (windows with depth, shutters, brick, signs) instead of a modelled kit: 53,000 different houses then cost one material and little memory. Temples are built from boxes and roofs in code.
 - 2026-12-25 — Rivers are crossed on solid causeways instead of bridges, because the ground is one height per point.
+- 2026-12-25 — The camera key moved from C to V and C is crouch, as players of such games expect. R reloads on foot and still means "back to the road" while riding.
+- 2026-12-25 — People have eleven stiff limbs moved by formulas, not recorded animation: free motion data with a clear licence is rare, and formulas blend walking, aiming and falling without extra downloads.

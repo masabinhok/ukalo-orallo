@@ -2,6 +2,7 @@ import { Game } from './core/game.js';
 import { GameAudio } from './core/audio.js';
 import { loadSettings, saveSettings } from './core/storage.js';
 import { createAutopilot } from './race/autopilot.js';
+import { keyName } from './core/input.js';
 import { VEHICLES } from './vehicle/tuning.js';
 import { QUALITY, suggestQuality } from './core/quality.js';
 import { Shell } from './ui/shell.js';
@@ -39,7 +40,23 @@ const shell = new Shell(ui, settings, {
   },
   isTrial: () => !!game.race,
   reload: () => location.reload(),
-  start: (mode) => { shell.hide(); game.start(mode); },
+  async start(mode) {
+    if (busy) return;
+    if (mode !== 'open') { shell.hide(); game.start(mode); return; }
+    busy = true;
+    try {
+      if (game.level.id !== 'kathmandu') {
+        shell.show('loading', 'Loading Kathmandu');
+        await new Promise((r) => setTimeout(r, 60));
+        settings.level = 'kathmandu';
+        saveSettings(settings);
+        await game.loadLevel('kathmandu');
+        await game.setVehicle(settings.vehicle);
+      }
+      shell.hide();
+      await game.start('open');
+    } catch (e) { fail(e); } finally { busy = false; }
+  },
   resume: () => game.setState('riding'),
   restart: () => { shell.hide(); game.start(game.mode); },
   quit: () => { game.showcase(); shell.show('title'); },
@@ -83,6 +100,7 @@ try {
   shell.show('loading');
   await new Promise((r) => setTimeout(r, 30));
   game = new Game(document.querySelector('#view'), ui, settings);
+  game.hud.keyOf = (action) => keyName(settings.keys[action]);
   window.__game = game;
   window.__audio = audio;
   await game.loadLevel(settings.level);

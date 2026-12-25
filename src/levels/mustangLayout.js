@@ -160,8 +160,12 @@ export function layoutMustang(terrain, { path, villages, pathStep }) {
     if (scale > 0.6) colliders.push({ shape: [0.52 * scale], x, y: y(x, z) + 0.12 * scale, z });
   }
 
+  // Behind the menus: parked on the road below the village, with the red cliffs behind.
+  const park = homeIndex - 58;
+  const showcase = { x: path[park][0], z: path[park][1], yaw: heading(park), view: 2.5 };
+
   return {
-    items, colliders, flagSpans, wires, gates, spawn,
+    items, colliders, flagSpans, wires, gates, spawn, showcase,
     landmarks: { villageIndex: homeIndex, chortens: items.filter((i) => i.prop === 'chorten').map(({ x, z }) => ({ x, z })) },
   };
 }

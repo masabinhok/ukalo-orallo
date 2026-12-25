@@ -107,7 +107,7 @@ export async function createMustangLevel(engine) {
 
   return {
     id: 'mustang', env, terrain, gates: layout.gates, laps: 0, path: data.path, closed: false,
-    baseAltitude: data.baseAltitude, bound: 2030, spawn: layout.spawn, landmarks: layout.landmarks,
+    baseAltitude: data.baseAltitude, bound: 2030, spawn: layout.spawn, landmarks: layout.landmarks, showcase: layout.showcase,
     addColliders(world) {
       terrain.addCollider(world);
       for (const { shape, x, y, z, yaw = 0 } of layout.colliders) {

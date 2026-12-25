@@ -1,17 +1,104 @@
 import { Game } from './core/game.js';
-import { loadSettings } from './core/storage.js';
+import { GameAudio } from './core/audio.js';
+import { loadSettings, saveSettings } from './core/storage.js';
 import { createAutopilot } from './race/autopilot.js';
+import { VEHICLES } from './vehicle/tuning.js';
+import { QUALITY } from './core/quality.js';
+import { Shell } from './ui/shell.js';
 import './ui/style.css';
 
+// `?play` skips the menus; the automated checks use it together with `?autopilot`.
 const query = new URLSearchParams(location.search);
 const settings = loadSettings();
-for (const k of ['quality', 'vehicle', 'level']) if (query.has(k)) settings[k] = query.get(k);
+const LEVEL_IDS = ['mustang', 'practice'];
+for (const [k, valid] of [['quality', Object.keys(QUALITY)], ['vehicle', Object.keys(VEHICLES)], ['level', LEVEL_IDS]]) {
+  if (valid.includes(query.get(k))) settings[k] = query.get(k);
+  if (!valid.includes(settings[k])) settings[k] = { quality: 'medium', vehicle: 'motorbike', level: 'mustang' }[k];
+}
 
-const game = new Game(document.querySelector('#view'), document.querySelector('#ui'), settings);
-window.__game = game;
-await game.loadLevel(settings.level);
-await game.setVehicle(settings.vehicle);
-if (query.has('autopilot')) game.input.script = createAutopilot(game);
-game.start(query.get('mode') ?? 'free');
-game.on('frame', () => { window.__ready = true; });
-game.run();
+const ui = document.querySelector('#ui');
+const audio = new GameAudio(settings.volume);
+let game, busy = false;
+
+const shell = new Shell(ui, settings, {
+  sound: () => audio.unlock(),
+  volume: (v) => { audio.setVolume(v); saveSettings(settings); },
+  isTrial: () => !!game.race,
+  screen: () => {},
+  reload: () => location.reload(),
+  start: (mode) => { shell.hide(); game.start(mode); },
+  resume: () => game.setState('riding'),
+  restart: () => { shell.hide(); game.start(game.mode); },
+  quit: () => { game.showcase(); shell.show('title'); },
+  async choose(name, value) {
+    if (busy) return;
+    busy = true;
+    settings[name] = value;
+    saveSettings(settings);
+    try {
+      if (name === 'vehicle') await game.setVehicle(value);
+      else {
+        const from = shell.screen;
+        shell.show('loading', name === 'level' ? 'Loading' : 'Changing the graphics');
+        // Let the loading screen appear before the heavy work blocks the page.
+        await new Promise((r) => setTimeout(r, 60));
+        if (name === 'quality') await game.setQuality(value);
+        else { await game.loadLevel(value); await game.setVehicle(settings.vehicle); }
+        if (!game.riding) game.showcase();
+        const { returnTo } = shell;
+        shell.show(from);
+        shell.returnTo = returnTo;
+        shell.el.querySelector(`input[name="${name}"]:checked`)?.focus({ preventScroll: true });
+      }
+      if (!game.riding) game.showcase();
+      shell.refreshSetup();
+    } catch (e) { fail(e); } finally { busy = false; }
+  },
+});
+
+function fail(error) {
+  console.error(error);
+  shell.show('error', /webgl|context/i.test(error.message)
+    ? 'Your browser could not start WebGL 2. Turn on hardware acceleration, or try a recent Chrome or Firefox.'
+    : `Some game files did not load (${error.message}). Check your connection and try again.`);
+}
+
+/** Wind bells near chortens need the distance to the closest one. */
+const shrineDistance = () => {
+  const p = game.vehicle.position;
+  return Math.min(Infinity, ...(game.level.landmarks?.chortens ?? []).map((c) => Math.hypot(c.x - p.x, c.z - p.z)));
+};
+
+try {
+  shell.show('loading');
+  await new Promise((r) => setTimeout(r, 30));
+  game = new Game(document.querySelector('#view'), ui, settings);
+  window.__game = game;
+  await game.loadLevel(settings.level);
+  await game.setVehicle(settings.vehicle);
+
+  let count = 0, near = Infinity, frames = 0;
+  game.on('state', (state) => {
+    audio.setRiding(state === 'riding');
+    game.hud.visible = state === 'riding';
+    if (query.has('play') && state === 'finished') return;
+    if (state === 'paused') shell.show('pause');
+    if (state === 'riding') shell.hide();
+  });
+  game.on('race', (event) => { if (event === 'go') audio.go(); else if (event === 'checkpoint') audio.checkpoint(); else audio.finish(); });
+  game.on('finish', (race) => { setTimeout(() => { if (game.state === 'finished') shell.show('results', race); }, 1100); });
+  game.on('mute', () => game.hud.toast(audio.toggleMute() ? 'Sound off' : 'Sound on'));
+  game.on('menu', (a) => (a === 'press' ? shell.press() : shell.move(a === 'down' ? 1 : -1)));
+  game.on('frame', (dt) => {
+    if (frames++ > 1) window.__ready = true;
+    if (frames % 20 === 0) near = shrineDistance();
+    audio.update(dt, game.vehicle, game.vehicleId, near);
+    const c = game.race?.state === 'countdown' && game.riding ? Math.ceil(game.race.countdown) : 0;
+    if (c && c !== count) audio.countdown();
+    count = c;
+  });
+
+  if (query.has('autopilot')) game.input.script = createAutopilot(game);
+  if (query.has('play')) { shell.hide(); game.start(query.get('mode') ?? 'free'); } else { game.showcase(); shell.show('title'); }
+  game.run();
+} catch (e) { fail(e); }

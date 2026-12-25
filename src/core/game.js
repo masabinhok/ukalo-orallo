@@ -29,13 +29,16 @@ export class Game {
     this.pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
     this.events = new EventTarget();
     this.input.onAction((a) => this.#action(a));
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'riding' && !this.input.script) this.setState('paused'); });
   }
 
   emit(name, detail) { this.events.dispatchEvent(new CustomEvent(name, { detail })); }
   on(name, fn) { this.events.addEventListener(name, (e) => fn(e.detail)); }
 
-  async loadLevel(id) {
-    if (this.level?.id === id) return;
+  get riding() { return this.state === 'riding' || this.state === 'paused'; }
+
+  async loadLevel(id, force = false) {
+    if (this.level?.id === id && !force) return;
     this.unload();
     this.level = await LEVELS[id](this.engine);
     this.physics = await Physics.create();
@@ -77,6 +80,52 @@ export class Game {
     this.respawn(this.level.spawn);
   }
 
+  /** Rebuilds the level with new graphics settings and puts the rider back where they were. */
+  async setQuality(name) {
+    const { position, rotation } = this.vehicle, race = this.race;
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(rotation);
+    const pose = { x: position.x, z: position.z, yaw: Math.atan2(f.x, f.z) };
+    const { id } = this.level;
+    this.unload();
+    this.engine.setQuality(name);
+    await this.loadLevel(id);
+    await this.setVehicle(this.vehicleId);
+    this.respawn(pose);
+    this.gates.show(race);
+  }
+
+  /** Parks the vehicle at a good spot and lets the camera drift around it, behind the menus. */
+  showcase() {
+    this.race = null;
+    this.gates.show(null);
+    this.hud.visible = false;
+    this.respawn(this.level.showcase ?? this.level.spawn);
+    this.state = 'idle';
+    this.emit('state', this.state);
+    let t = 0;
+    const eye = new THREE.Vector3(), side = new THREE.Vector3();
+    this.cinematic = (cam, dt, game) => {
+      t += dt;
+      const p = game.pose.position, yaw = game.vehicleYaw + (this.level.showcase?.view ?? 2.5) + Math.sin(t * 0.09) * 0.32;
+      const d = 5.2;
+      eye.set(p.x + Math.sin(yaw) * d, 0, p.z + Math.cos(yaw) * d);
+      eye.y = Math.max(p.y + 1.25 + Math.sin(t * 0.07) * 0.2, game.level.terrain.heightAt(eye.x, eye.z) + 0.5);
+      cam.position.copy(eye);
+      cam.up.set(0, 1, 0);
+      // Aim left of the vehicle, so it stands clear of the menu panel.
+      const wide = Math.min(1, innerWidth / innerHeight - 0.6);
+      side.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(-1.35 * Math.max(wide, 0));
+      cam.lookAt(p.x + side.x, p.y + 1.15, p.z + side.z);
+      cam.fov = 48;
+      cam.updateProjectionMatrix();
+    };
+  }
+
+  get vehicleYaw() {
+    const f = (this.yawTmp ??= new THREE.Vector3()).set(0, 0, 1).applyQuaternion(this.pose.quaternion);
+    return Math.atan2(f.x, f.z);
+  }
+
   respawn({ x, z, yaw }) {
     this.vehicle.reset(new THREE.Vector3(x, this.level.terrain.heightAt(x, z), z), yaw);
     this.camera.snap(this.vehicle.position, yaw);
@@ -86,6 +135,8 @@ export class Game {
   /** mode: 'free' or 'trial' */
   start(mode) {
     this.mode = mode;
+    this.cinematic = null;
+    this.camera.first = true;
     this.race = mode === 'trial'
       ? new Race({ level: this.level.id, vehicle: this.vehicleId, gates: this.level.gates, laps: this.level.laps })
       : null;
@@ -125,6 +176,8 @@ export class Game {
       if (this.state === 'riding') this.setState('paused');
       else if (this.state === 'paused') this.setState('riding');
     }
+    if (name === 'mute') this.emit('mute');
+    if (['up', 'down', 'press'].includes(name) && this.state !== 'riding') this.emit('menu', name);
     if (this.state !== 'riding') return;
     if (name === 'camera') this.camera.toggle();
     if (name === 'reset') this.recover();
@@ -159,7 +212,10 @@ export class Game {
     if (this.state !== 'paused') {
       alpha = this.physics.advance(dt, (h) => this.tick(h));
       this.alpha = alpha;
-    } else alpha = this.alpha ?? 1;
+    } else {
+      this.input.poll(); // keeps gamepad menus alive while the physics stands still
+      alpha = this.alpha ?? 1;
+    }
     visual.update(vehicle, alpha, dt);
     this.pose.position.copy(visual.root.position);
     this.pose.quaternion.copy(visual.root.quaternion);
@@ -172,9 +228,7 @@ export class Game {
     if (this.state !== 'paused') this.dust.update(dt, vehicle, visual);
     level.update(dt, engine.camera, vehicle);
     level.env.update(dt);
-    const f = this.pose.forward ??= new THREE.Vector3();
-    f.set(0, 0, 1).applyQuaternion(this.pose.quaternion);
-    if (this.hud.el.hidden === false) this.hud.update({ vehicle, race: this.race, yaw: Math.atan2(f.x, f.z) });
+    if (this.hud.el.hidden === false) this.hud.update({ vehicle, race: this.race, yaw: this.vehicleYaw });
     this.emit('frame', dt);
     engine.render(dt);
   }

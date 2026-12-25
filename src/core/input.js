@@ -4,6 +4,7 @@ const KEYS = {
 };
 const ACTIONS = { KeyR: 'reset', KeyC: 'camera', Escape: 'pause', KeyP: 'pause', KeyM: 'mute' };
 const PAD_ACTIONS = { 3: 'camera', 2: 'reset', 9: 'pause' }; // Y, X, Start
+const MENU_ACTIONS = { 12: 'up', 13: 'down', 0: 'press' }; // D-pad and A, while a menu is open
 
 /** Keyboard and gamepad. `script` can replace both, for the autopilot and tests. */
 export class Input {
@@ -45,7 +46,7 @@ export class Input {
       s.throttle = Math.max(s.throttle, pad.buttons[7].value);
       s.brake = Math.max(s.brake, pad.buttons[6].value);
       s.drift ||= pad.buttons[0].pressed;
-      for (const [i, name] of Object.entries(PAD_ACTIONS)) {
+      for (const [i, name] of Object.entries(this.enabled ? PAD_ACTIONS : { ...MENU_ACTIONS, 9: 'pause' })) {
         const pressed = pad.buttons[i]?.pressed;
         if (pressed && !this.pad.has(i)) this.#emit(name);
         if (pressed) this.pad.add(i); else this.pad.delete(i);

@@ -68,4 +68,10 @@ export const VEHICLES = {
 };
 
 // Extra rolling resistance in m/s² per surface.
-export const SURFACE_DRAG = { paved: 0.18, road: 0.25, dirt: 0.7, gravel: 1.3, water: 4.2 };
+export const SURFACE_DRAG = { paved: 0.18, road: 0.25, dirt: 0.7, gravel: 1.3, water: 4.2, packed: 0.35, snow: 2.1, ice: 0.12 };
+
+// Snow, for every vehicle in proportion to its grip on a dirt road; four driven wheels help the jeep.
+for (const [id, { grip }] of Object.entries(VEHICLES)) {
+  const k = id === 'jeep' ? 1 : 0.94;
+  Object.assign(grip, { packed: grip.road * 0.82 * k, snow: grip.road * 0.68 * k, ice: grip.road * 0.34 * k });
+}

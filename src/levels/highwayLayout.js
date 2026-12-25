@@ -1,10 +1,10 @@
-// Decides where everything stands on the BP Highway level. Pure placement: no three.js.
+// Decides where everything stands on a forest road: the BP Highway and the road to Nagarkot. Pure placement: no three.js.
 // Everything is seeded, so the world is the same on every visit.
 import { fbm, hash2, smoothstep } from './fields.js';
 
 const TREE_STEP = 5.6;
 
-export function layoutHighway(terrain, { path, pathStep, pads, fort, homes }) {
+export function layoutHighway(terrain, { path, pathStep, pads, fort, tower, homes }, { stones = 'km', show = 975, view = 2.5 } = {}) {
   const items = [], colliders = [], blocks = [], strips = [], wires = [];
   const y = (x, z) => terrain.heightAt(x, z), last = path.length - 1;
   const heading = (i) => {
@@ -110,10 +110,11 @@ export function layoutHighway(terrain, { path, pathStep, pads, fort, homes }) {
     const i = Math.round(end - (km * 1000) / pathStep);
     if (i < 5) continue;
     const side = -hill[i], a = beside(i, side * 4.35);
-    put(`km_${km}`, a.x, a.z, a.yaw + Math.PI, [0.42, 0.83, 0.2], { y: level[i] });
+    put(`${stones}_${km}`, a.x, a.z, a.yaw + Math.PI, [0.42, 0.83, 0.2], { y: level[i] });
   }
 
-  // --- Fort ruins on high ground that riders see as they come up to the pass --------------------------------
+  const goal = fort ?? tower;
+  // --- Fort ruins, or the view tower, on high ground that riders see as they come up to the pass --------------------------------
   const watch = Array.from({ length: 20 }, (_, k) => end + 8 - k * 5).map((i) => [path[i][0], level[i] + 2, path[i][1]]);
   const seen = (x, top, z) => watch.filter(([wx, wy, wz]) => {
     for (let t = 0.08; t < 0.9; t += 0.06) if (y(wx + (x - wx) * t, wz + (z - wz) * t) > wy + (top - wy) * t) return false;
@@ -121,23 +122,38 @@ export function layoutHighway(terrain, { path, pathStep, pads, fort, homes }) {
   }).length;
   let hilltop = { score: -Infinity };
   for (let dx = -420; dx <= 420; dx += 12) for (let dz = -420; dz <= 420; dz += 12) {
-    const x = fort.x + dx, z = fort.z + dz;
+    const x = goal.x + dx, z = goal.z + dz;
     if (Math.max(Math.abs(x), Math.abs(z)) > 1900 || path.some((p) => Math.hypot(p[0] - x, p[1] - z) < 46)) continue;
     const h = y(x, z), rim = Math.min(...[0, 1, 2, 3, 4, 5].map((q) => y(x + Math.cos(q * 1.05) * 26, z + Math.sin(q * 1.05) * 26)));
     if (h - rim > 17) continue; // too steep to stand on
     const score = seen(x, h + 2, z) * 12 + h * 0.4 - Math.hypot(x - path[end][0], z - path[end][1]) * 0.35;
     if (score > hilltop.score) hilltop = { x, z, h, score, seen: seen(x, h + 2, z) };
   }
-  const ring = 17, R = 25, gateYaw = Math.atan2(path[end][0] - hilltop.x, path[end][1] - hilltop.z);
-  for (let i = 0; i < ring; i++) {
-    const a = gateYaw + (i / ring) * Math.PI * 2, x = hilltop.x + Math.sin(a) * R, z = hilltop.z + Math.cos(a) * R;
-    if (i === 0) put('fort_gate', x, z, a, null);
-    else put(hash2(i, 3, 8) > 0.62 ? 'fort_broken' : 'fort_wall', x, z, a + Math.PI / 2, [1.1, 2, 9]);
+  if (fort) {
+    const ring = 17, R = 25, gateYaw = Math.atan2(path[end][0] - hilltop.x, path[end][1] - hilltop.z);
+    for (let i = 0; i < ring; i++) {
+      const a = gateYaw + (i / ring) * Math.PI * 2, x = hilltop.x + Math.sin(a) * R, z = hilltop.z + Math.cos(a) * R;
+      if (i === 0) put('fort_gate', x, z, a, null);
+      else put(hash2(i, 3, 8) > 0.62 ? 'fort_broken' : 'fort_wall', x, z, a + Math.PI / 2, [1.1, 2, 9]);
+    }
+    for (const [d, a, t] of [[9, 0.6, 0.1], [9, 3.8, 0.1], [13, 2.2, 1.7], [12, 5.2, 1.6]]) {
+      put('fort_broken', hilltop.x + Math.sin(gateYaw + a) * d, hilltop.z + Math.cos(gateYaw + a) * d, gateYaw + t, [1.1, 1.4, 9]);
+    }
+  } else {
+    put('view_tower', hilltop.x, hilltop.z, Math.atan2(path[end][0] - hilltop.x, path[end][1] - hilltop.z), [5, 11, 5], { y: hilltop.h + 0.3 });
   }
-  for (const [d, a, t] of [[9, 0.6, 0.1], [9, 3.8, 0.1], [13, 2.2, 1.7], [12, 5.2, 1.6]]) {
-    put('fort_broken', hilltop.x + Math.sin(gateYaw + a) * d, hilltop.z + Math.cos(gateYaw + a) * d, gateYaw + t, [1.1, 1.4, 9]);
+  block(hilltop.x, hilltop.z, fort ? 44 : 9);
+
+  // --- Hotels along the last kilometre, their balconies towards the mountains in the north ------------------
+  if (tower) for (let i = end - 330, made = 0; i < last - 4 && made < 16; i += 7) for (const side of [1, -1]) {
+    const a = beside(i, side * (15 + 5 * hash2(i, side, 71))), yaw = Math.PI + (hash2(i, side, 72) - 0.5) * 0.7;
+    if (!free(a.x, a.z, 9) || terrain.maskAt(a.x, a.z).road < 12.5 || besidePad(i, side)) continue;
+    const hs = [[-5.5, -4], [5.5, -4], [5.5, 4], [-5.5, 4]].map(([u, v]) => y(a.x + Math.cos(yaw) * u + Math.sin(yaw) * v, a.z - Math.sin(yaw) * u + Math.cos(yaw) * v)), top = Math.max(...hs);
+    if (top - Math.min(...hs) > 6) continue;
+    put(`hotel_${'abc'[Math.floor(hash2(i, side, 73) * 2.999)]}`, a.x, a.z, yaw, [11, 12, 8.6], { y: top - 0.1 });
+    block(a.x, a.z, 11);
+    made++;
   }
-  block(hilltop.x, hilltop.z, 44);
 
   // --- Houses where the map has buildings -------------------------------------------------------------------
   const roadDistance = (x, z) => path.reduce((m, p) => Math.min(m, Math.hypot(p[0] - x, p[1] - z)), Infinity);
@@ -156,7 +172,7 @@ export function layoutHighway(terrain, { path, pathStep, pads, fort, homes }) {
     built++;
     for (let k = 0; k < 2; k++) {
       const a = r * 40 + k * 2.2, x = hx + Math.cos(a) * 8.5, z = hz + Math.sin(a) * 8.5;
-      if (terrain.maskAt(x, z).road > 7) items.push({ prop: 'banana', x, y: y(x, z), z, yaw: a, scale: 0.85 + 0.4 * hash2(k, hx | 0, 2) });
+      if (!tower && terrain.maskAt(x, z).road > 7) items.push({ prop: 'banana', x, y: y(x, z), z, yaw: a, scale: 0.85 + 0.4 * hash2(k, hx | 0, 2) });
     }
   }
 
@@ -199,5 +215,5 @@ export function layoutHighway(terrain, { path, pathStep, pads, fort, homes }) {
     return out;
   };
 
-  return { items, colliders, strips, wires, gates, treesIn, undergrowth, spawn: spot(first - 4), showcase: { ...spot(975), view: 2.5 }, landmarks: { hilltop, pads, built } };
+  return { items, colliders, strips, wires, gates, treesIn, undergrowth, spawn: spot(first - 4), showcase: { ...spot(show), view }, landmarks: { hilltop, pads, built } };
 }

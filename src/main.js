@@ -12,7 +12,7 @@ import './ui/style.css';
 // `?play` skips the menus; the automated checks use it together with `?autopilot`.
 const query = new URLSearchParams(location.search);
 const settings = loadSettings();
-const LEVEL_IDS = ['kathmandu', 'mustang', 'bp-highway', 'practice'];
+const LEVEL_IDS = ['kathmandu', 'mustang', 'bp-highway', 'nagarkot', 'thorong-la', 'practice'];
 for (const [k, valid] of [['quality', Object.keys(QUALITY)], ['vehicle', Object.keys(VEHICLES)], ['level', LEVEL_IDS]]) {
   if (valid.includes(query.get(k))) settings[k] = query.get(k);
   if (!valid.includes(settings[k])) settings[k] = { quality: suggestQuality(), vehicle: 'motorbike', level: 'mustang' }[k];

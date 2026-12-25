@@ -4,7 +4,7 @@ import { getBest } from '../core/storage.js';
 import { BINDABLE, RESERVED, defaultKeys, keyName } from '../core/input.js';
 import { routeProfile, profilePath, nearestIndex } from './route.js';
 
-const PLACES = { kathmandu: 'Kathmandu', mustang: 'Upper Mustang', 'bp-highway': 'BP Highway', practice: 'Practice' };
+const PLACES = { kathmandu: 'Kathmandu', mustang: 'Upper Mustang', 'bp-highway': 'BP Highway', nagarkot: 'Nagarkot', 'thorong-la': 'Thorong La', practice: 'Practice' };
 const MODES = { free: 'Free ride', trial: 'Time trial' };
 const TABS = { graphics: 'Graphics', sound: 'Sound', riding: 'Riding', keys: 'Keys' };
 const QUALITIES = { low: ['Low', 'Runs well on laptops without a graphics card'], medium: ['Medium', 'Adds soft contact shadows and glow'], high: ['High', 'Sharper, with longer shadows and more plants and stones'] };

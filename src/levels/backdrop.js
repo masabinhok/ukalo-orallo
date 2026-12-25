@@ -23,7 +23,7 @@ export async function createBackdrop(env, { n, cell, heights, light, inner }, lo
 
   const { noise } = await loadLayers(look.layers);
   const material = env.patch(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
-    key: `backdrop-${look.key}`, backdrop: true,
+    key: `backdrop-${look.key}-${look.snowline ?? ''}`, backdrop: true,
     extend: (shader) => {
       shader.uniforms.uNoise = { value: noise };
       shader.uniforms.uBase = { value: env.baseAltitude };
@@ -47,7 +47,7 @@ export async function createBackdrop(env, { n, cell, heights, light, inner }, lo
             dry = mix( dry, vec3( 0.42, 0.35, 0.24 ), smoothstep( 0.5, 0.7, b.b ) * 0.6 );
             ${look.key === 'highway' ? GREEN_HILLS : ''}
             vec3 rock = mix( dry, vec3( 0.20, 0.185, 0.175 ), smoothstep( 4300.0, 5300.0, altitude ) );
-            float snow = smoothstep( 5050.0, 5750.0, altitude + ( a.g - 0.5 ) * 900.0 + ( b.a - 0.5 ) * 700.0 + n.z * -260.0 );
+            float snow = smoothstep( ${(look.snowline ?? [5050, 5750]).map((v) => v.toFixed(1)).join(', ')}, altitude + ( a.g - 0.5 ) * 900.0 + ( b.a - 0.5 ) * 700.0 + n.z * -260.0 );
             snow *= smoothstep( 0.62, 0.30, steep + ( c.b - 0.5 ) * 0.35 );
             diffuseColor.rgb = mix( rock * ( 0.18 + 0.42 * b.b + 0.36 * c.a ), vec3( 0.86, 0.89, 0.94 ), snow );
             farNormal = n;

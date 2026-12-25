@@ -150,7 +150,7 @@ export class GameAudio {
     set(this.wind.gain.gain, 0.5 * s ** 1.7);
     set(this.wind.filter.frequency, 260 + 900 * s);
     set(this.gusts.gain.gain, 0.035 + 0.025 * Math.sin(now * 0.43) * Math.sin(now * 0.17), 0.3);
-    const rough = { paved: 0.4, road: 0.7, dirt: 1, gravel: 1.5, water: 1.6, air: 0 }[vehicle.surface];
+    const rough = { paved: 0.4, road: 0.7, dirt: 1, gravel: 1.5, water: 1.6, packed: 0.55, snow: 0.8, ice: 0.25, air: 0 }[vehicle.surface];
     set(this.tyres.gain.gain, Math.min(s * 2, 1) * 0.34 * rough);
     set(this.tyres.filter.frequency, vehicle.surface === 'water' ? 1300 : 220 + 420 * s);
     set(this.skid.gain.gain, vehicle.grounded ? Math.min(vehicle.slip / 5, 1) * 0.3 : 0);

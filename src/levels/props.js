@@ -15,6 +15,7 @@ const SURFACES = {
   Timber: [3, 0.6, 0.3, 2, 0.85, 0, 0.3], BlueTimber: [3, 0.6, 0.4, 2, 0.78, 0, 0.3], GreenTimber: [3, 0.6, 0.4, 2, 0.78, 0, 0.3], Shade: [1, 1, 0, 0, 0.95, 0, 0],
   Paint: [1, 0.6, 0.35, 0, 0.8, 0, 0.3], PaintBlack: [1, 0.6, 0.3, 0, 0.8, 0, 0.3], PaintYellow: [1, 0.6, 0.35, 0, 0.8, 0, 0.3], OldStone: [4, 0.36, 1.2, 0, 0.95, 0, 1.6],
   Trunk: [5, 0.7, 0.7, 2, 0.93, 0, 0.8], PineTrunk: [5, 0.5, 0.9, 2, 0.93, 0, 1],
+  Snow: [1, 0.3, 0.12, 0, 0.75, 0, 0.5], Steel: [1, 0.3, 0.2, 0, 0.5, 0.6, 0], SteelRed: [1, 0.3, 0.4, 0, 0.6, 0.2, 0], Pane: [1, 1, 0, 0, 0.12, 0.1, 0], Marker: [1, 0.6, 0.3, 0, 0.8, 0, 0], PaintBlue: [1, 0.4, 0.35, 0, 0.6, 0.15, 0], Orange: [1, 0.35, 0.35, 1, 0.95, 0, 0.4],
   BluePaint: [0, 0.6, 0.4, 2, 0.75, 0, 0.3], Gold: [0, 1, 0.1, 0, 0.35, 0.85, 0], Glass: [0, 1, 0, 0, 0.1, 0, 0], Metal: [0, 1, 0.1, 0, 0.5, 0.8, 0],
 };
 // Thin parts move in the wind and are drawn double-sided.
@@ -274,10 +275,10 @@ export async function propMaterials(env, look) {
  * Returns { name: { near, far, low? } } for a prop file, each { solid?, soft? } geometries.
  * `name__mid` and `name__low` in the file are the reduced versions; without them the far one is thinned here.
  */
-export async function loadProps(file) {
-  const scene = await loadModel(file);
-  const named = Object.fromEntries(scene.children.map((o) => [o.name, o])), low = (o) => (o ? { low: mergeProp(o) } : {});
-  return Object.fromEntries(scene.children.filter((o) => !o.name.includes('__')).map((o) => [o.name, {
+export async function loadProps(files, only) {
+  const children = (await Promise.all([files].flat().map(loadModel))).flatMap((s) => s.children).filter((o) => !only || only.has(o.name.split('__')[0]));
+  const named = Object.fromEntries(children.map((o) => [o.name, o])), low = (o) => (o ? { low: mergeProp(o) } : {});
+  return Object.fromEntries(children.filter((o) => !o.name.includes('__')).map((o) => [o.name, {
     near: mergeProp(o), far: named[`${o.name}__mid`] ? mergeProp(named[`${o.name}__mid`]) : mergeProp(o, true), ...low(named[`${o.name}__low`]),
   }]));
 }

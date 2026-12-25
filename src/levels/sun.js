@@ -6,6 +6,8 @@ export const SUNS = {
   practice: { elevation: 0.838, azimuth: 2.55 },
   kathmandu: { elevation: 0.701, azimuth: 0.95 },
   'bp-highway': { elevation: 0.701, azimuth: 0.75 },
+  nagarkot: { elevation: 0.701, azimuth: 0.35 },
+  'thorong-la': { elevation: 0.838, azimuth: 1.15 },
 };
 
 export function sunVector(level) {

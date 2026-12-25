@@ -5,6 +5,7 @@ const MAX = 220;
 const KINDS = {
   road: { rate: 85, color: [0.78, 0.64, 0.47], size: 0.55 }, dirt: { rate: 100, color: [0.72, 0.57, 0.41], size: 0.6 },
   gravel: { rate: 40, color: [0.62, 0.58, 0.53], size: 0.42 }, water: { rate: 90, color: [0.75, 0.82, 0.86], size: 0.3 },
+  packed: { rate: 60, color: [0.9, 0.93, 0.98], size: 0.36 }, snow: { rate: 120, color: [0.95, 0.97, 1.0], size: 0.55 },
 };
 
 /** Dust (or spray) thrown up by the rear wheel. */

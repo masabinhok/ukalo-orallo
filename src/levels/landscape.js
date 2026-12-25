@@ -38,13 +38,13 @@ const interleave = (planes, n, channels) => {
  * Loads what every real place shares: sky, terrain, distant mountains and the prop materials.
  * `props` names the model file; `sky` is passed on to Environment.load().
  */
-export async function loadLandscape(engine, id, { hdri, look, sky, props: file }) {
+export async function loadLandscape(engine, id, { hdri, look, sky, props: file, only }) {
   const res = await fetch(`${BASE}${id}/level.json`);
   if (!res.ok) throw new Error(`Could not load ${id} (${res.status})`);
   const data = await res.json(), { n, cell } = data;
   const [env, heightBytes, maskBytes, lightBytes, farBytes, geometries] = await Promise.all([
     Environment.load(engine, { hdri: `${BASE}hdri/${hdri}.hdr`, sunAzimuth: SUNS[id].azimuth, ...sky }),
-    ...['height', 'masks', 'light', 'far'].map((name) => gunzip(id, name)), loadProps(file),
+    ...['height', 'masks', 'light', 'far'].map((name) => gunzip(id, name)), loadProps(file, only && new Set(only)),
   ]);
   env.baseAltitude = data.baseAltitude;
 

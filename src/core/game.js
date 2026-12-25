@@ -15,9 +15,11 @@ import { OpenWorld } from '../world/openWorld.js';
 import { createPracticeLevel } from '../levels/practice.js';
 import { createMustangLevel } from '../levels/mustang.js';
 import { createHighwayLevel } from '../levels/bpHighway.js';
+import { createNagarkotLevel } from '../levels/nagarkot.js';
+import { createThorongLevel } from '../levels/thorongLa.js';
 import { createKathmanduLevel } from '../levels/kathmandu.js';
 
-const LEVELS = { mustang: createMustangLevel, practice: createPracticeLevel, 'bp-highway': createHighwayLevel, kathmandu: createKathmanduLevel };
+const LEVELS = { mustang: createMustangLevel, practice: createPracticeLevel, 'bp-highway': createHighwayLevel, nagarkot: createNagarkotLevel, 'thorong-la': createThorongLevel, kathmandu: createKathmanduLevel };
 
 /** Owns the current level, vehicle and mode, and runs the loop. */
 export class Game {

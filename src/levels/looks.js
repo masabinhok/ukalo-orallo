@@ -305,6 +305,90 @@ const CITY_ALBEDO = /* glsl */`
   }
 `;
 
+// --- Thorong La: wind-packed snow, moraine, dark rock, frozen ponds, a trodden trail ------------------------
+const SNOW_ALBEDO = /* glsl */`
+  vec3 groundNormal;
+  float groundRoughness;
+  {
+    vec3 p = vWorld;
+    float dist = distance( p, cameraPosition );
+    vec2 at = ( p.xz - uTerrainRect.xy ) * uTerrainRect.zw;
+    vec4 baked = texture2D( uTerrainLight, at );
+    vec4 mask = texture2D( uMasks, at );
+    vec3 n = vec3( baked.b * 2.0 - 1.0, 0.0, baked.a * 2.0 - 1.0 );
+    n.y = sqrt( max( 1.0 - dot( n, n ), 0.0025 ) );
+    vec4 nBig = texture2D( uNoise, p.xz * 0.0019 );
+    vec4 nMid = texture2D( uNoise, p.xz * 0.0137 );
+    vec4 nFine = texture2D( uNoise, p.xz * 0.11 );
+    float far = smoothstep( 20.0, 140.0, dist );
+    float d = mask.r * 16.0;
+
+    // Scree and moraine under the snow.
+    Ground g = softened( mixGround( groundLayer( 0.0, p.xz * 0.27 ), groundLayer( 2.0, p.zx * 0.19 ), smoothstep( 0.3, 0.7, mask.a ) ), vec3( 0.15 ), far * 0.7 );
+    vec3 stone = mix( vec3( 0.19, 0.17, 0.15 ), vec3( 0.25, 0.20, 0.155 ), nBig.b );
+    g.color = stone * ( 0.25 + 3.6 * luma( g.color ) ) * ( 0.75 + 0.5 * nMid.r );
+
+    // Rock faces, projected from the side, with bedding.
+    float steep = smoothstep( 0.20, 0.42, 1.0 - n.y + ( nFine.b - 0.5 ) * 0.12 );
+    vec3 bump = vec3( 0.0 );
+    if ( steep > 0.01 ) {
+      vec2 w = pow( abs( n.xz ), vec2( 3.0 ) );
+      w /= max( w.x + w.y, 1e-4 );
+      Ground rx = mixGround( groundLayer( 3.0, vec2( p.z, - p.y ) * 0.12 ), groundLayer( 3.0, vec2( p.z, - p.y ) * 0.021 ), 0.35 + 0.4 * far );
+      Ground rz = mixGround( groundLayer( 3.0, vec2( p.x, - p.y ) * 0.12 ), groundLayer( 3.0, vec2( p.x, - p.y ) * 0.021 ), 0.35 + 0.4 * far );
+      vec3 c = rx.color * w.x + rz.color * w.y, nr = rx.nr * w.x + rz.nr * w.y;
+      float bed = texture2D( uNoise, vec2( p.y * 0.012 + nBig.r * 0.7, 0.4 ) ).r;
+      c = mix( vec3( 0.17, 0.155, 0.145 ), vec3( 0.27, 0.215, 0.165 ), smoothstep( 0.42, 0.62, bed ) ) * ( 0.2 + 3.4 * luma( c ) );
+      vec2 b = nr.rg * 2.0 - 1.0;
+      bump = vec3( b.x * w.y, b.y, b.x * w.x ) * steep;
+      g = mixGround( g, Ground( c, vec3( 0.5, 0.5, nr.b ) ), steep );
+    }
+
+    // Snow fills the gaps between stones first, and does not hold on steep rock.
+    float lying = mask.g + ( nFine.r - 0.5 ) * 0.42 + ( nMid.g - 0.5 ) * 0.5 - 0.25 * luma( g.color ) - 0.5 * steep * smoothstep( 0.3, 0.6, 1.0 - n.y );
+    float snow = smoothstep( 0.34, 0.50, lying );
+    // Low ridges that the wind cuts, across the west wind.
+    vec2 u = vec2( p.x * 0.94 + p.z * 0.34, p.z * 0.94 - p.x * 0.34 );
+    vec4 r1 = texture2D( uNoise, vec2( u.x * 0.11, u.y * 0.022 ) ), r2 = texture2D( uNoise, vec2( u.x * 0.37, u.y * 0.09 ) + 0.4 );
+    vec2 ripple = ( ( r1.rg - 0.5 ) * 0.55 + ( r2.gb - 0.5 ) * 0.4 * ( 1.0 - far ) ) * vec2( 1.0, 0.45 );
+    vec3 white = mix( vec3( 0.70, 0.755, 0.83 ), vec3( 0.84, 0.865, 0.89 ), smoothstep( 0.3, 0.7, r1.b * 0.6 + nMid.b * 0.4 ) );
+    float slack = 1.0 - smoothstep( 0.42, 0.62, lying ); // thin at the edges: the ground shows through
+    white = mix( white, white * 0.72 + g.color * 0.25, slack );
+
+    // Trail: trodden and frozen, with stones and two darker tracks.
+    float trail = 1.0 - smoothstep( 2.0, 3.9, d + ( nMid.a - 0.5 ) * 1.5 + ( nFine.g - 0.5 ) * 0.8 );
+    if ( trail > 0.01 ) {
+      Ground t = softened( groundLayer( 5.0, p.xz * 0.31 ), vec3( 0.2 ), far );
+      float track = exp( - pow( ( d - 1.1 + ( nMid.r - 0.5 ) * 0.5 ) / 0.5, 2.0 ) );
+      vec3 ground = vec3( 0.31, 0.27, 0.225 ) * ( 0.35 + 2.4 * luma( t.color ) );
+      float bare = smoothstep( 0.55, 0.71, nMid.g * 0.6 + nFine.a * 0.25 + 0.17 * track );
+      vec3 trodden = mix( vec3( 0.60, 0.635, 0.68 ) * ( 0.8 + 0.8 * luma( t.color ) ), ground, bare * 0.85 );
+      white = mix( white, trodden, trail );
+      g.color = mix( g.color, trodden, trail );
+      snow = max( snow, trail );
+      ripple *= 1.0 - 0.75 * trail;
+      g.nr = mix( g.nr, t.nr, trail );
+    }
+
+    g.color = mix( g.color, white, snow );
+    vec2 b = ( g.nr.rg * 2.0 - 1.0 ) * mix( 1.1, 0.35, far ) * ( 1.0 - 0.8 * snow * ( 1.0 - trail * 0.8 ) );
+    n = normalize( n + vec3( b.x, 0.0, - b.y ) * ( 1.0 - steep ) + bump * ( 1.0 - snow ) + vec3( ripple.x, 0.0, ripple.y ) * snow );
+    groundRoughness = mix( clamp( 0.35 + g.nr.b * 0.68, 0.5, 1.0 ), 0.72, snow );
+
+    // Ice: clear and dark where the wind has swept it.
+    if ( mask.b > 0.1 ) {
+      float ice = smoothstep( 0.3, 0.6, mask.b ), swept = smoothstep( 0.40, 0.58, nMid.b * 0.6 + r1.r * 0.4 );
+      float crack = 1.0 - smoothstep( 0.0, 0.018, abs( texture2D( uNoise, p.xz * 0.021 ).g - 0.5 ) );
+      vec3 c = mix( vec3( 0.13, 0.25, 0.31 ), vec3( 0.30, 0.46, 0.52 ), nFine.b ) + crack * 0.25;
+      g.color = mix( g.color, mix( white, c, swept ), ice );
+      n = normalize( mix( n, vec3( 0.0, 1.0, 0.0 ), ice * swept * 0.9 ) );
+      groundRoughness = mix( groundRoughness, 0.16, ice * swept );
+    }
+    diffuseColor.rgb = g.color;
+    groundNormal = n;
+  }
+`;
+
 const canyonSurface = (m) => (m.road < 3.4 ? 'road' : m.water > 0.3 ? 'water' : m.river > 0.4 ? 'gravel' : 'dirt');
 
 /**
@@ -320,6 +404,11 @@ export const LOOKS = {
     key: 'highway', layers: ['forest_leaves_02', 'asphalt_02', 'leafy_grass', 'cliff_side', 'rustic_stone_wall', 'brown_mud_rocks_01'],
     masks: ['forest', 'bank', 'farm'], pars: PARS, albedo: HIGHWAY_ALBEDO, lift: HIGHWAY_LIFT,
     surface: (m) => (m.road < 2.8 ? 'paved' : m.road < 4.4 ? 'gravel' : 'dirt'),
+  },
+  snow: {
+    key: 'snow', snowline: [4000, 4900], layers: ['rocky_trail', 'asphalt_02', 'ganges_river_pebbles', 'cliff_side', 'rustic_stone_wall', 'gravelly_sand'],
+    masks: ['snow', 'ice', 'moraine'], pars: PARS, albedo: SNOW_ALBEDO,
+    surface: (m) => (m.road < 3.4 ? 'packed' : m.ice > 0.5 ? 'ice' : m.snow > 0.42 ? 'snow' : 'gravel'),
   },
   city: {
     key: 'city', layers: ['forest_leaves_02', 'asphalt_02', 'leafy_grass', 'cliff_side', 'rustic_stone_wall', 'brown_mud_rocks_01', 'red_brick_03', 'plastered_wall', 'brick_pavement_02'],

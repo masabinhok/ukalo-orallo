@@ -10,3 +10,9 @@
 - 2026-12-25 — Sky: Poly Haven "Kloofendal 48d Partly Cloudy (Pure Sky)", because it has no ground, clear contrast and a sun high enough to light the canyon floor.
 - 2026-12-25 — Rider arms are posed by two-bone IK in the game instead of a skinned armature: the hands stay exactly on the grips at any steering angle and the model stays a plain glTF.
 - 2026-12-25 — The vehicles use plain PBR materials without image textures; form, clear coat and ambient occlusion carry the look, and each model stays under 600 KB.
+- 2026-12-25 — Play area: 4.1 × 4.1 km around Chhusang (28.9125 N, 83.816 E). It holds 5.6 km of the real Beni–Lo Manthang road, the Kali Gandaki, layered red cliffs and a village.
+- 2026-12-25 — The terrain is built by a Node script instead of in Blender: it is repeatable, and it can cut the road, terraces and riverbed from the OSM lines. A 30 m DEM has no cliffs or gullies, so those are added as noise on the steep slopes only; the large shapes are the real ones.
+- 2026-12-25 — Road grade is limited to 13 %; steeper steps along the OSM line are DEM noise.
+- 2026-12-25 — The far mountains are the same DEM out to 32 km, at 128 m spacing, so the snow peaks stand where they really are.
+- 2026-12-25 — No separate road mesh: the terrain shader paints the road from a distance field, which avoids flicker between two surfaces and gives soft edges.
+- 2026-12-25 — Chortens and mani walls are solid and stand clear of the road. They give no points and cannot be damaged.

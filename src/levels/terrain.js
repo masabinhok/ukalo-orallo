@@ -8,11 +8,11 @@ const LOD_STEP = [1, 2, 4, 8];
 const LOD_RANGE = [260, 750, 1700, Infinity];
 export const ROAD_RANGE = 16; // metres covered by the 8-bit road distance
 
-const LAYERS = ['rocky_trail', 'gravelly_sand', 'ganges_river_pebbles', 'cliff_side'];
+const LAYERS = ['rocky_trail', 'gravelly_sand', 'ganges_river_pebbles', 'cliff_side', 'rustic_stone_wall'];
 let layerCache;
 
 /** Loads the ground layers as two array textures: colour, and normal XY + roughness. */
-function loadLayers() {
+export function loadLayers() {
   return (layerCache ??= (async () => {
     const base = `${import.meta.env.BASE_URL}assets/textures/`;
     const stack = async (suffix, colorSpace) => {

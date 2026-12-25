@@ -76,7 +76,7 @@ export class Environment {
     for (let y = h / 2 - band; y < h / 2; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) {
       horizon[c] += Math.min(src[(y * w + x) * 4 + c], 4) / (band * w);
     }
-    this.hazeColor = new THREE.Color(horizon[0] * 0.82, horizon[1] * 0.92, horizon[2] * 1.06);
+    this.hazeColor = new THREE.Color(horizon[0] * 0.62, horizon[1] * 0.76, horizon[2] * 0.98);
 
     const env = new Float32Array(src.length), bg = new Float32Array(src.length);
     const g = o.ground ?? [0.4, 0.32, 0.24];
@@ -128,7 +128,7 @@ export class Environment {
   patch(material, { extend, key = 'std', backdrop = false } = {}) {
     if (material.userData.patched) return material;
     material.userData.patched = true;
-    const lit = !material.isMeshBasicMaterial && !material.isPointsMaterial && !material.isSpriteMaterial;
+    const lit = !!material.isMeshStandardMaterial;
     if (lit && !backdrop) this.csm.setupMaterial(material);
     const base = material.onBeforeCompile;
     material.onBeforeCompile = (shader, renderer) => {

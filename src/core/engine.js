@@ -65,8 +65,8 @@ export class Engine {
     if (quality.bloom) effects.push(new BloomEffect({ intensity: 0.35, luminanceThreshold: 1.6, luminanceSmoothing: 0.6, mipmapBlur: true, radius: 0.7 }));
     effects.push(
       new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
-      new HueSaturationEffect({ saturation: 0.2 }),
-      new BrightnessContrastEffect({ contrast: 0.14 }),
+      new HueSaturationEffect({ saturation: 0.24 }),
+      new BrightnessContrastEffect({ contrast: 0.2 }),
       new VignetteEffect({ offset: 0.28, darkness: 0.42 }),
     );
     composer.addPass(new EffectPass(camera, ...effects));

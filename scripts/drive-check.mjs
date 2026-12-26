@@ -21,8 +21,8 @@ if (part === 'cars') {
     for (const kind of ['taxi', 'jeep', 'micro', 'truck']) {
       const n = window.wide(...places.shift()), m = n.links[0].to, yaw = Math.atan2(m.x - n.x, m.z - n.z); g.level.tick(n); g.respawn({ x: n.x - Math.sin(yaw) * 14, z: n.z - Math.cos(yaw) * 14, yaw });
       window.stand(n); const s = Math.sin(yaw), c = Math.cos(yaw), v = o.traffic.add(kind, n.x + s * 6, n.z + c * 6, yaw, [0.5, 0.1, 0.1], false); v.from = n; v.to = m; v.top = 5; v.wait = 0; o.traffic.moving.push(v);
-      const side = v.size.width / 2 + 0.8; o.walker.place(v.position.x - c * side, v.position.y + 0.1, v.position.z + s * side); v.top = 0; g.simulate(0.1); const hint = o.hint?.[1], people = o.crowd.list.length; o.action('use'); await new Promise((r) => setTimeout(r, 250)); g.simulate(0.2);
-      const e = { kind, hint, driving: !o.onFoot && g.vehicleId === kind, driver: o.crowd.list.length - people };
+      const side = v.size.width / 2 + 0.8; o.walker.place(v.position.x - c * side, v.position.y + 0.1, v.position.z + s * side); v.top = 0; g.simulate(0.1); const hint = o.hint?.[1], people = [...o.crowd.list]; o.action('use'); await new Promise((r) => setTimeout(r, 250)); g.simulate(0.2);
+      const e = { kind, hint, driving: !o.onFoot && g.vehicleId === kind, driver: o.crowd.list.filter((c) => c.mode === 'flee' && !people.includes(c)).length };
       window.S.throttle = 1; g.simulate(1.6); e.speed = +g.vehicle.speed.toFixed(1); window.S.throttle = 0; window.S.brake = 1; for (let q = 0; q < 60 && g.vehicle.speed > 0.3; q++) g.simulate(0.1); window.S.brake = 0; g.simulate(0.4);
       o.action('use'); g.simulate(0.2); e.out = o.onFoot; e.clear = +Math.hypot(o.walker.position.x - g.vehicle.position.x, o.walker.position.z - g.vehicle.position.z).toFixed(1); e.again = o.hint?.[1]; e.left = [...o.traffic.fleet.items].filter((v) => String(v.key).startsWith('left')).map((v) => v.kind).at(-1); out.push(e);
     }

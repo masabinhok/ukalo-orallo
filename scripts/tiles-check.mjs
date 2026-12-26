@@ -18,8 +18,9 @@ for (const [name, x, z] of [['south, Patan', 300, 2700], ['north-west', -2700, -
     let late = 0, worst = 0, t = 0;
     for (let d = 1500; d >= 0; d -= 10) {
       const p = { x: x - (x / len) * d, y: 0, z: z - (z / len) * d };
-      level.tick(p); tiles.update(0.5, p);
-      await new Promise((q) => setTimeout(q, 8)); t += 8;
+      level.tick(p);
+      // A rider at 20 m/s gives 30 frames of work to these 10 m; three must do.
+      for (let i = 0; i < 3; i++) { tiles.update(0.17, p); await new Promise((q) => setTimeout(q, 7)); t += 7; }
       if (!tiles.ready(p)) late = Math.max(late, d);
       worst = Math.max(worst, tiles.jobs.length);
     }

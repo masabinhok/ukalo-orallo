@@ -100,7 +100,9 @@ function fail(error) {
   console.error(error);
   shell.show('error', /webgl|context/i.test(error.message)
     ? 'Your browser could not start WebGL 2. Turn on hardware acceleration, or try a recent Chrome or Firefox.'
-    : `Some game files did not load (${error.message}). Check your connection and try again.`);
+    : /could not load|fetch|network|loading/i.test(error.message)
+      ? `Some game files did not load (${error.message}). Check your connection and try again.`
+      : `Something in the game itself went wrong (${error.message}). Your saved game is kept.`);
 }
 
 /** Wind bells near chortens need the distance to the closest one. */

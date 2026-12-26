@@ -65,4 +65,7 @@ Milestone 2 finished on 2026-12-25. Final frame rates at 1080p are in the README
 - [x] Tyre model, gears, tight turns, measured by handling-check
 - [x] Supercar, superbike, detailed jeep, renewed motorbike
 - [x] Painted houses, Nepali signs, awnings, prayer flags, Himalaya skyline
-- [ ] Taxi, microbus, truck and scooter still have their older models
+- [x] Detailed taxi, microbus, decorated lorry and scooter (`scripts/blender/city_cars.py`); traffic uses thinned versions of the same models
+- [x] Street marks, kerbs, worn paint, warmer light, moving clouds, better faces and cloth
+- [x] Crash check that failed once: 48 contact points and 28 repeats all pass; the failure could not be reproduced and its cause is unknown
+- [x] The picture gets sharper again after a slow second; Medium on the Intel chip moves between 60 and 70 %

@@ -74,7 +74,7 @@ Everything the game needs is in the repository. These scripts recreate the asset
 |---|---|
 | `node scripts/fetch-assets.mjs` | Downloads and converts the sky and textures |
 | `node scripts/build-level.mjs mustang` (or `bp-highway`, `nagarkot`, `thorong-la`, `kathmandu`) | Builds the terrain from elevation and map data |
-| `blender --background --factory-startup --python scripts/blender/vehicles.py -- "$PWD"` | Builds the motorbike, scooter and rider (`props.py` for Mustang, `highway_props.py` for the forest and the highway, `hill_props.py` for Nagarkot and Thorong La, `durbar_props.py` for Durbar Square, `people.py` and `traffic.py` for Kathmandu) |
+| `blender --background --factory-startup --python scripts/blender/vehicles.py -- "$PWD"` | Builds the motorbike, scooter and rider (`supercar.py`, `jeep.py` and `city_cars.py` for the cars, then `traffic.py` for their light versions, `props.py` for Mustang, `highway_props.py` for the forest and the highway, `hill_props.py` for Nagarkot and Thorong La, `durbar_props.py` for Durbar Square, `people.py` and `traffic.py` for Kathmandu) |
 | `node scripts/optimize-models.mjs` | Compresses the models |
 
 Checks, using headless Chromium on the built game (`npx playwright install chromium-headless-shell` once, then `npm run build`):
@@ -103,8 +103,8 @@ Measured at 1920 × 1080 on one laptop, in live play. The percentage is the reso
 | | Upper Mustang | BP Highway | Nagarkot | Thorong La | Kathmandu, open world |
 |---|---|---|---|---|---|
 | RTX 4060, High | 60 fps, 100 % | 60 fps, 100 % | 60 fps, 100 % | 60 fps, 100 % | 60 fps, 90–100 % |
-| Intel UHD, Low | 60 fps, 90 % | 60 fps, 90 % | 60 fps, 90 % | 60 fps, 100 % | 60 fps, 90–100 % |
-| Intel UHD, Medium | 60 fps, 70 % | 59–60 fps, 60–70 % | 58–60 fps, 70–80 % | 60 fps, 70 % | 60 fps, 70 % |
+| Intel UHD, Low | 60 fps, 90 % | 60 fps, 90 % | 60 fps, 90 % | 60 fps, 100 % | 60 fps, 80–100 % |
+| Intel UHD, Medium | 60 fps, 70 % | 59–60 fps, 60–70 % | 58–60 fps, 70–80 % | 60 fps, 70 % | 55–60 fps, 60–70 % |
 
 ## How it is made
 

@@ -80,3 +80,9 @@
 - 2026-12-26 — Supercar and superbike are invented designs, selectable in the menu and now and then parked in the city.
 - 2026-12-26 — The Himalaya is rendered from Copernicus data and drawn 1.45 times higher than in reality, so that it shows above the hills.
 - 2026-12-26 — Stay in the browser: the richer city holds 58–60 fps on both graphics chips.
+- 2026-12-26 — Traffic uses thinned versions of the detailed cars, so that a car does not change its shape when the player gets in.
+- 2026-12-26 — Street marks and kerb stones are laid only around the player, a little per frame, in two draw calls.
+- 2026-12-26 — Medium gets smaller shadow maps and the simplest edge smoothing: it ran at the lowest resolution on the Intel chip, and pixels matter more to it than any single effect.
+- 2026-12-26 — The adaptive resolution tries a larger size again after a calm stretch, waiting twice as long after each failure. Before, one slow second kept it low for the whole ride.
+- 2026-12-26 — The story check runs on when the police see its player; it used to stand still for a minute, which failed the last mission by chance.
+- 2026-12-26 — Two checks failed by chance, not the game: the car check looks for the driver who runs away instead of comparing head counts, and the map check allows three frames of loading work per 10 m (a rider gives 30).

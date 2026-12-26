@@ -2,7 +2,7 @@
 export const QUALITY = {
   phone: { pixelRatio: 1.4, cascades: 1, shadowMap: 1024, shadowFar: 45, ao: false, bloom: false, scatter: 0.2, viewScale: 0.45, smaa: 'LOW' },
   low: { pixelRatio: 1, cascades: 2, shadowMap: 1024, shadowFar: 90, ao: false, bloom: false, scatter: 0.35, viewScale: 0.6, smaa: 'LOW' },
-  medium: { pixelRatio: 1.25, cascades: 3, shadowMap: 2048, shadowFar: 160, ao: 'half', bloom: true, scatter: 0.7, viewScale: 0.85, smaa: 'MEDIUM' },
+  medium: { pixelRatio: 1.25, cascades: 2, shadowMap: 2048, shadowFar: 130, ao: 'half', bloom: true, scatter: 0.55, viewScale: 0.72, smaa: 'MEDIUM' },
   high: { pixelRatio: 1.75, cascades: 3, shadowMap: 2048, shadowFar: 240, ao: 'full', bloom: true, scatter: 1, viewScale: 1, smaa: 'HIGH' },
 };
 

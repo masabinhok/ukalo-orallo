@@ -7,6 +7,7 @@ export const FLEET = {
   motorbike: { length: 2, width: 0.7, height: 1.1, two: true }, motorbike_rider: { length: 2, width: 0.7, height: 1.7, two: true },
   scooter: { length: 1.8, width: 0.7, height: 1.1, two: true }, scooter_rider: { length: 1.8, width: 0.7, height: 1.7, two: true },
   taxi: { length: 3.4, width: 1.5, height: 1.45 }, micro: { length: 4.7, width: 1.75, height: 1.95 }, truck: { length: 5.5, width: 2.05, height: 2.2 },
+  superbike: { length: 2.05, width: 0.7, height: 1.1, two: true }, superbike_rider: { length: 2.05, width: 0.7, height: 1.6, two: true }, supercar: { length: 4.5, width: 1.98, height: 1.18 },
   jeep: { length: 3.85, width: 1.76, height: 1.75 }, police: { length: 3.85, width: 1.76, height: 1.8 },
 };
 const CAPACITY = 40;
@@ -29,10 +30,11 @@ export function vehicleGeometry(node, skip) {
   return mergeGeometries(parts);
 }
 
-export function vehicleMaterial(env) {
+/** `lacquer`: a clear coat over the paint and the glass, for the car close to the camera. */
+export function vehicleMaterial(env, lacquer = false) {
   const brake = { value: 0 };
-  const material = env.patch(new THREE.MeshStandardMaterial({ vertexColors: true }), {
-    key: 'fleet',
+  const material = env.patch(lacquer ? new THREE.MeshPhysicalMaterial({ vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.03 }) : new THREE.MeshStandardMaterial({ vertexColors: true }), {
+    key: lacquer ? 'fleet-lacquer' : 'fleet',
     extend: (shader) => {
       shader.uniforms.uBrake = brake;
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFinish; attribute vec4 aDent; varying vec3 vFinish;')
@@ -42,7 +44,8 @@ export function vehicleMaterial(env) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\nvarying vec3 vFinish; uniform float uBrake;${env.lamps ? '' : ' uniform float uNight;'}`)
         .replace('#include <emissivemap_fragment>', `if ( vFinish.z > 3.5 ) totalEmissiveRadiance += step( 0.5, fract( uTime * 2.2 + ( vFinish.z > 4.5 ? 0.5 : 0.0 ) ) ) * ( vFinish.z > 4.5 ? vec3( 0.1, 0.5, 5.0 ) : vec3( 5.0, 0.12, 0.06 ) );
           else if ( vFinish.z > 1.5 ) totalEmissiveRadiance += vFinish.z > 2.5 ? vec3( 1.0, 0.03, 0.015 ) * ( uNight + uBrake * 2.2 ) : uNight * vec3( 5.0, 4.4, 3.4 );`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;');
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;')
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>${lacquer ? '\nmaterial.clearcoat *= max( step( 0.5, vFinish.z ), 0.0 );' : ''}`);
     },
   });
   material.userData.brake = brake;

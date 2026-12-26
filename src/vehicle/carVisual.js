@@ -7,14 +7,14 @@ const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
 /** The car the player drives: a body on springs and four wheels, drawn like those of the traffic. */
 export class CarVisual {
-  static async load(env, id, tuning) { return new CarVisual(env, (await loadModel('traffic')).getObjectByName(id), id, tuning); }
+  static async load(env, id, tuning) { return new CarVisual(env, (await loadModel(tuning.model ?? 'traffic')).getObjectByName(id), id, tuning); }
 
   constructor(env, model, id, tuning) {
     this.t = tuning;
     this.root = new THREE.Group();
     this.sprung = new THREE.Group();
     this.root.add(this.sprung);
-    this.material = vehicleMaterial(env);
+    this.material = vehicleMaterial(env, true);
     model.updateWorldMatrix(true, true);
     const one = (node, skip) => {
       const mesh = new THREE.InstancedMesh(vehicleGeometry(node, skip), this.material, 1);
@@ -51,7 +51,7 @@ export class CarVisual {
     this.roll = damp(this.roll, THREE.MathUtils.clamp(vehicle.yawRate * vehicle.speed * 0.011, -0.09, 0.09) * k, 6, dt);
     this.sprung.position.y = this.heave;
     this.sprung.rotation.set(this.dive, 0, this.roll);
-    const steer = (vehicle.steer * 0.55) / (1 + Math.abs(vehicle.speed) * 0.07);
+    const steer = vehicle.angle ?? 0;
     this.wheels.forEach((p, i) => { p.position.y = p.userData.y + THREE.MathUtils.clamp(w[i].compression, -0.08, 0.08); p.rotation.set(w[i].spin, i % 2 ? 0 : steer, 0); });
     this.material.userData.brake.value = vehicle.braking ? 1 : 0;
     this.root.updateMatrixWorld(true);

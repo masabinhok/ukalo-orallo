@@ -7,8 +7,14 @@ const UP = new THREE.Vector3(0, 1, 0);
 const clamp = THREE.MathUtils.clamp;
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
+// Side force of a tyre for its slip angle, as a share of its load: peaks near 8 degrees, then fades into a slide.
+const tyre = (a) => Math.sin(1.4 * Math.atan(11 * a));
+// Pull of an engine over its revs, 1 at the best point.
+const torque = (r) => (0.55 + 1.35 * r - r * r) / 0.875;
+
 /**
- * Arcade vehicle. Rapier moves the body and resolves collisions; two raycast wheels
+ * Vehicle with raycast wheels. Bikes lean into a line that their tyres can hold; cars have a
+ * tyre model for each axle, so they push wide, slide and catch themselves. Rapier moves the body and resolves collisions; two raycast wheels
  * carry a bike, four a car. Heading and pitch are steered directly through the angular
  * velocity, so the bike can never fall over. Lean is only a value for the visuals.
  *
@@ -148,18 +154,21 @@ export class VehicleController {
 
     if (grounded) {
       const throttle = input.throttle && this.pull * (this.shift > 0 ? 0.15 : 1);
+      // How much of the grip the corner already takes. A driver eases off the throttle for a tight turn.
+      const used = clamp(Math.abs(this.yawRate * vf) / (grip * G + 0.1), 0, 1), ease = 1 - 0.97 * clamp((used - (t.track ? 0.22 : 0.45)) / (t.track ? 0.26 : 0.4), 0, 1) * Math.abs(this.steer);
       if (throttle > 0) {
-        // Constant pull off the line, then constant power, fading out at the top speed.
-        const pull = Math.min(t.launch, t.power / Math.max(Math.abs(vf), 1)) * (1 - (Math.max(vf, 0) / t.topSpeed) ** 4);
-        vf += Math.max(pull, 0) * this.fit * throttle * Math.min(1, 0.45 + grip * 0.65) * dt;
+        // The clutch and the tyres limit the start; after that each gear pulls less than the one before.
+        const s = Math.abs(vf), top = t.gears[this.gear], engine = t.gears.length === 1 ? t.power / Math.max(s, 1) : (t.power * torque(clamp(s / top, 0.3, 1))) / top;
+        const pull = Math.min(t.launch, engine) * (1 - (Math.max(vf, 0) / t.topSpeed) ** 4);
+        vf += Math.max(pull, 0) * this.fit * throttle * ease * Math.min(1, 0.45 + grip * 0.65) * dt;
       }
       if (input.brake > 0) {
         // Tyres share their grip between turning and stopping, so a leaning bike brakes more gently.
-        const turning = clamp(Math.abs(this.yawRate * vf) / (grip * G + 0.1), 0, 1);
-        if (vf > 0.4) vf = Math.max(0, vf - t.brake * this.brake * Math.min(1, 0.35 + grip * 0.7) * (1 - 0.4 * turning * turning) * dt);
+        if (vf > 0.4) vf = Math.max(0, vf - t.brake * this.brake * Math.min(1, 0.35 + grip * 0.7) * (1 - 0.4 * used * used) * dt);
         else if (!throttle) vf = Math.max(vf - 3 * dt, -t.reverse);
       }
-      if (input.drift && vf > 0) vf = Math.max(0, vf - 3.4 * dt);
+      if (input.drift && vf > 0) vf = Math.max(0, vf - (t.track ? 2.6 : 3) * dt);
+      vf -= Math.sign(vf) * Math.min(Math.abs(vf), 1.5 * used * used * Math.abs(this.steer) * dt); // turned wheels scrub off speed
       const drag = SURFACE_DRAG[this.surface] + (throttle || input.brake > 0 || Math.abs(vf) > 1.2 ? 0 : 5) + (throttle ? 0 : 0.9); // engine braking
       const over = this.surface === 'water' ? Math.max(0, Math.abs(vf) - 6) * 0.6 : 0;
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), (drag * (throttle ? 0.35 : 1) + over) * dt);
@@ -169,8 +178,7 @@ export class VehicleController {
       if (input.hold) vf = 0;
 
       // Tyres remove sideways speed as fast as the grip allows; the rest is a slide.
-      const hold = grip * G * 1.25 * Math.max(normalLoad, 0.5) * dt;
-      vl -= clamp(vl, -hold, hold);
+      if (!t.track) { const hold = grip * G * 1.25 * Math.max(normalLoad, 0.5) * dt; vl -= clamp(vl, -hold, hold); }
     }
     this.accel = damp(this.accel, clamp((vf - before) / dt, -12, 12), 10, dt);
 
@@ -184,12 +192,16 @@ export class VehicleController {
     // The tightest possible turn grows with 1/v². Without a limit, braking in a corner snaps the
     // bike inwards, so the line may only tighten slowly while the brake is on.
     const tighten = (1.6 - (1.52 - 2 / (speed * speed + 4)) * this.brake * Math.min(speed / 5, 1)) * dt;
+    // A car that pushes wide starts from the line it really drives.
+    if (t.track && this.brake > 0.05 && speed > 4) this.curvature = Math.min(this.curvature, Math.abs(this.yawRate / speed) + 0.004);
     this.curvature = Math.min(curvature, this.curvature + tighten);
     let yawTarget = this.steer * this.curvature * vf;
     if (input.drift) yawTarget *= 1.35;
     // Handlebars flutter for a moment after a knock.
     if (this.wobble > 0.01) { this.wobble *= Math.exp(-3.2 * dt); this.flutter = (this.flutter ?? 0) + dt; yawTarget += Math.sin(this.flutter * 21) * this.wobble * 1.5; }
-    this.yawRate = grounded ? damp(this.yawRate, yawTarget, 11, dt) : damp(this.yawRate, this.steer * 0.8, 1.2, dt);
+    if (!grounded) this.yawRate = damp(this.yawRate, this.steer * (t.track ? 0.2 : 0.8), 1.2, dt);
+    else if (t.track) [vf, vl] = this.#axles(dt, vf, vl, input, t.grip[this.surface] ?? 0.5, yawTarget);
+    else this.yawRate = damp(this.yawRate, yawTarget, 11 - 3 * Math.min(speed / 20, 1), dt); // a fast bike takes longer to lean over
 
     // --- Write back ---------------------------------------------------------------
     const vn = vel.dot(target);
@@ -212,9 +224,34 @@ export class VehicleController {
     this.throttle = damp(this.throttle, input.throttle, 9, dt);
     this.braking = input.brake > 0 && vf > 0.4;
     const leanTarget = clamp(Math.atan((this.yawRate * vf) / G) * 1.15, -t.maxLean, t.maxLean);
-    this.lean = damp(this.lean, this.down ? this.down * 1.36 : grounded || t.cabin ? leanTarget : this.steer * 0.25, this.down ? 5 : 7, dt);
+    this.lean = damp(this.lean, this.down ? this.down * 1.36 : grounded || t.cabin ? leanTarget : this.steer * 0.25, this.down ? 5 : 10, dt);
     for (const w of this.wheels) w.spin += ((w.z < 0 && input.drift ? 0.15 : 1) * vf * dt) / t.wheelRadius;
     this.#updateGearbox(dt);
+  }
+
+  /** Front and rear tyres of a car, each with its own slip and load. Returns the speed along and across. */
+  #axles(dt, vf, vl, input, grip, yawTarget) {
+    const { t } = this, half = t.wheelBase / 2, lock = Math.atan(t.wheelBase / t.minRadius), inertia = half * half * 1.15, steps = 4, h = dt / steps;
+    // Weight moves to the front under braking and to the rear under power.
+    const shift = clamp((this.accel * (t.height ?? 1.4) * 0.36) / t.wheelBase, -3, 3), front = grip * (G / 2 - shift), rear = grip * (G / 2 + shift) * (input.drift ? t.driftGrip : 1);
+    const real = vf > 0 ? clamp((vf - 2.5) / 4, 0, 1) : 0; // below walking pace the wheels simply roll where they point
+    for (let i = 0; i < steps; i++) {
+      const slide = Math.atan2(vl, Math.max(vf, 3)); // where the car really goes
+      // Hands: never far past the angle where the front tyres hold best, and into the slide when the tail comes round.
+      const most = Math.min(lock, Math.atan(t.wheelBase * this.curvature * 1.02) + 0.1 * Math.min(vf / 12, 1));
+      const angle = clamp(this.steer * most + (input.drift ? 0.25 : 0.8) * slide * real, -lock, lock);
+      const v = Math.max(vf, 1.5), f = -front * tyre(Math.atan2(vl + half * this.yawRate, v) - angle), r = -rear * tyre(Math.atan2(vl - half * this.yawRate, v));
+      const rolling = input.drift ? yawTarget : (vf * Math.tan(angle)) / t.wheelBase;
+      const spin = this.yawRate + ((half * (f * Math.cos(angle) - r)) / inertia - this.yawRate * 0.9) * h;
+      this.yawRate = THREE.MathUtils.lerp(damp(this.yawRate, rolling, 14, h), spin, real);
+      // Stability control: a turn never runs away from the wheels, except on the handbrake.
+      const limit = (this.curvature * 1.04 + 0.002) * Math.abs(vf) + 0.02;
+      if (!input.drift && Math.abs(this.yawRate) > limit) this.yawRate = damp(this.yawRate, Math.sign(this.yawRate) * limit, 9, h);
+      vl = THREE.MathUtils.lerp(damp(vl, this.yawRate * half, 20, h), vl + (f * Math.cos(angle) + r) * h, real);
+      if (vf > 0) vf = Math.max(0, vf - Math.max(0, f * Math.sin(angle)) * h * real * 0.5);
+    }
+    this.angle = damp(this.angle ?? 0, clamp(this.steer * Math.min(lock, Math.atan(t.wheelBase * this.curvature) + 0.1), -lock, lock), 16, dt); // for the picture
+    return [vf, vl];
   }
 
   #updateGearbox(dt) {

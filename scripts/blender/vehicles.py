@@ -126,7 +126,7 @@ def hand(m, s, at, direction):
     return parts
 
 
-def rider(m, root, steering, hip, neck, knee, ankle, grip, toe=0.17):
+def rider(m, root, steering, hip, neck, knee, ankle, grip, toe=0.17, racing=False):
     """Seated rider. Left-side points; the right side is mirrored. Arms are posed by the game."""
     hx, hy, hz = hip
     nx, ny, nz = neck
@@ -141,7 +141,7 @@ def rider(m, root, steering, hip, neck, knee, ankle, grip, toe=0.17):
              m['jacket'], exp=2.7, wrinkle=0.009, sides=36, per=7),
         # Shoulder yoke in a second colour.
         loft([(*mid(0.70, 0.034), 0.2, 0.146), (*mid(0.82, 0.03), 0.207, 0.137), (*mid(0.90, 0.02), 0.186, 0.116)], m['panel'], exp=2.7, wrinkle=0.009, sides=36, per=7, cap=False),
-        loft([(*mid(1.0, 0.0), 0.076, 0.074), (*mid(1.08, -0.006), 0.083, 0.08), (*mid(1.16, -0.012), 0.07, 0.068)], m['scarf'], wrinkle=0.012, wrinkle_scale=16, sides=24),
+        loft([(*mid(1.0, 0.0), 0.076, 0.074), (*mid(1.08, -0.006), 0.083, 0.08), (*mid(1.16, -0.012), 0.07, 0.068)], m['jacket' if racing else 'scarf'], wrinkle=0.012, wrinkle_scale=16, sides=24),
     ]
     for s in (1, -1):
         k = (s * knee[0], knee[1], knee[2])
@@ -156,12 +156,16 @@ def rider(m, root, steering, hip, neck, knee, ankle, grip, toe=0.17):
         parts.append(loft([(a[0], y + 0.012, a[2] - 0.075, 0.03, 0.03), (a[0], y + 0.018, a[2] - 0.045, 0.041, 0.042), (a[0], y + 0.018, a[2] + 0.03, 0.044, 0.044),
                            (a[0], y + 0.003, a[2] + toe * 0.7, 0.048, 0.031), (a[0], y - 0.004, a[2] + toe, 0.034, 0.022)], m['leather'], sides=18, per=4))
         parts.append(box((a[0], y - 0.03, a[2] + toe * 0.28), (0.092, 0.018, toe + 0.1), m['rubber'], bevel=0.008))
-    # A small daypack.
-    parts.append(loft([(*mid(0.30, 0.20), 0.11, 0.045), (*mid(0.36, 0.215), 0.142, 0.072), (*mid(0.62, 0.228), 0.142, 0.078), (*mid(0.82, 0.2), 0.118, 0.056), (*mid(0.87, 0.18), 0.075, 0.03)],
-                      m['canvas'], exp=3.4, wrinkle=0.009, sides=28))
-    parts.append(loft([(*mid(0.36, 0.305), 0.09, 0.012), (*mid(0.4, 0.31), 0.1, 0.02), (*mid(0.54, 0.318), 0.1, 0.02), (*mid(0.58, 0.31), 0.09, 0.012)], m['canvas'], exp=4, sides=20))
-    parts += mirror_x(lambda s: tube([(s * 0.10, *mid(0.86, 0.15)[1:]), (s * 0.108, *mid(0.985, 0.02)[1:]), (s * 0.112, *mid(0.84, -0.112)[1:]), (s * 0.125, *mid(0.55, -0.108)[1:]), (s * 0.128, *mid(0.34, 0.0)[1:])],
-                                     0.014, m['black'], sides=8))
+    if racing:  # leathers with a hump behind the neck and sliders on the knees
+        parts.append(loft([(*mid(0.62, 0.150), 0.05, 0.02), (*mid(0.76, 0.165), 0.085, 0.045), (*mid(0.92, 0.140), 0.085, 0.055), (*mid(1.02, 0.095), 0.055, 0.035)], m['panel'], sides=22))
+        parts += mirror_x(lambda s: loft([(s * (knee[0] + 0.052), knee[1] - 0.05, knee[2] + 0.02, 0.012, 0.03), (s * (knee[0] + 0.064), knee[1], knee[2] + 0.035, 0.016, 0.045), (s * (knee[0] + 0.052), knee[1] + 0.05, knee[2] + 0.02, 0.012, 0.03)], m['panel'], sides=14))
+    else:
+        # A small daypack.
+        parts.append(loft([(*mid(0.30, 0.20), 0.11, 0.045), (*mid(0.36, 0.215), 0.142, 0.072), (*mid(0.62, 0.228), 0.142, 0.078), (*mid(0.82, 0.2), 0.118, 0.056), (*mid(0.87, 0.18), 0.075, 0.03)],
+                          m['canvas'], exp=3.4, wrinkle=0.009, sides=28))
+        parts.append(loft([(*mid(0.36, 0.305), 0.09, 0.012), (*mid(0.4, 0.31), 0.1, 0.02), (*mid(0.54, 0.318), 0.1, 0.02), (*mid(0.58, 0.31), 0.09, 0.012)], m['canvas'], exp=4, sides=20))
+        parts += mirror_x(lambda s: tube([(s * 0.10, *mid(0.86, 0.15)[1:]), (s * 0.108, *mid(0.985, 0.02)[1:]), (s * 0.112, *mid(0.84, -0.112)[1:]), (s * 0.125, *mid(0.55, -0.108)[1:]), (s * 0.128, *mid(0.34, 0.0)[1:])],
+                                         0.014, m['black'], sides=8))
     body = empty('Rider', (0, 0, 0), parent=root)
     join(parts, 'RiderBody', body)
 
@@ -387,6 +391,125 @@ def scooter():
     c.export([root], f'{REPO}/data/build/scooter.glb', f'{REPO}/art/scooter.blend')
 
 
-os.makedirs(f'{REPO}/data/build', exist_ok=True)
-motorbike()
-scooter()
+def superbike():
+    """A fully faired sports bike: aluminium beam frame, upside-down fork, twin front discs."""
+    c.reset()
+    m = materials((0.42, 0.006, 0.01))
+    for key, name, tint in (('jacket', 'Leathers', (0.018, 0.018, 0.02)), ('jeans', 'LeatherTrousers', (0.016, 0.016, 0.018)), ('panel', 'LeatherPanel', (0.42, 0.006, 0.01))):
+        m[key] = material(name, tint, 0.45)
+    m['gold'] = material('Gold', (0.55, 0.33, 0.07), 0.28, 1.0)
+    m['white'] = material('Stripe', (0.8, 0.8, 0.79), 0.3, coat=1.0)
+    m['screen'] = material('Screen', (0.012, 0.014, 0.018), 0.04, coat=1.0)
+    root = empty('Superbike')
+    chassis = empty('Chassis', parent=root)
+    R, half, rake = 0.318, 0.71, math.radians(23.5)
+    steer = empty('Steering', (0, 0.86, 0.47), tilt=-rake, parent=root)
+    axis = lambda t, x=0.0, fwd=0.0: (x, R + math.cos(rake) * t + math.sin(rake) * fwd, half - math.sin(rake) * t + math.cos(rake) * fwd)
+    slick(m, 'WheelFront', (0, R, half), R, 0.12, 0.222, steer, twin=0.155)
+    slick(m, 'WheelRear', (0, R, -half), R, 0.19, 0.222, root, twin=0)
+
+    f = mirror_x(lambda s: [
+        tube([axis(0.02, s * 0.108), axis(0.20, s * 0.108)], 0.0205, m['steel'], sides=16),
+        tube([axis(0.17, s * 0.108), axis(0.68, s * 0.108)], 0.0275, m['gold'], sides=18),
+        box((s * 0.10, R + 0.01, half - 0.005), (0.036, 0.08, 0.06), m['dark'], bevel=0.012, segments=3),
+        # Radial calipers behind the fork legs
+        loft([(s * 0.092, R + 0.150, half - 0.105, 0.030, 0.030), (s * 0.092, R + 0.105, half - 0.140, 0.032, 0.034), (s * 0.092, R + 0.050, half - 0.155, 0.030, 0.030)], m['gold'], sides=12, exp=5),
+        tube([axis(0.60, s * 0.115), (s * 0.20, 0.885, 0.395), (s * 0.30, 0.865, 0.33)], 0.0125, m['dark'], sides=12),
+    ])
+    f += [box(axis(0.55), (0.27, 0.036, 0.07), m['dark'], rot=(-rake, 0, 0)), box(axis(0.66), (0.26, 0.026, 0.066), m['alloy'], rot=(-rake, 0, 0)),
+          c.arc_strip((0, R, half), R + 0.020, 22, 150, 0.072, m['paint'], crown=0.045)]
+    grip, inner = (0.355, 0.858, 0.292), (0.225, 0.880, 0.372)
+    f += controls(m, grip, inner)
+    join(f, 'SteeringMesh', steer)
+
+    b = [
+        # Nose with two narrow lamps and an air intake between them
+        loft([(0, 0.770, 0.955, 0.018, 0.012), (0, 0.785, 0.930, 0.060, 0.034), (0, 0.815, 0.855, 0.122, 0.070), (0, 0.845, 0.755, 0.172, 0.096), (0, 0.862, 0.64, 0.202, 0.106), (0, 0.862, 0.50, 0.212, 0.090)], m['paint'], sides=44, exp=2.5, per=8),
+        loft([(0, 0.752, 0.935, 0.026, 0.012), (0, 0.742, 0.895, 0.052, 0.024), (0, 0.742, 0.84, 0.062, 0.034)], m['black'], sides=24, exp=3),
+        # Bubble screen
+        loft([(0, 0.915, 0.775, 0.07, 0.012), (0, 0.955, 0.715, 0.128, 0.035), (0, 1.005, 0.63, 0.150, 0.048), (0, 1.05, 0.545, 0.142, 0.040), (0, 1.075, 0.495, 0.120, 0.022)], m['screen'], sides=36, exp=2.2, per=8),
+        # Dash
+        box((0, 0.955, 0.50), (0.17, 0.09, 0.02), m['black'], bevel=0.008, rot=(0.75, 0, 0)), box((0, 0.961, 0.490), (0.145, 0.07, 0.008), m['dial'], bevel=0.003, rot=(0.75, 0, 0)),
+        # Tank, with a hollow for the knees
+        loft([(0, 0.86, 0.36, 0.055, 0.035), (0, 0.885, 0.31, 0.150, 0.085), (0, 0.900, 0.20, 0.172, 0.112), (0, 0.892, 0.08, 0.158, 0.112), (0, 0.860, -0.04, 0.112, 0.085), (0, 0.825, -0.12, 0.080, 0.045)], m['paint'], sides=44, exp=2.7, per=9),
+        lathe((0, 1.010, 0.20), [(0, 0.010), (0.034, 0.010), (0.040, 0.002), (0.040, -0.010)], m['dark'], axis='y', steps=28),
+        # Rider's seat, step, tail
+        loft([(0, 0.805, -0.10, 0.075, 0.020), (0, 0.800, -0.17, 0.125, 0.032), (0, 0.805, -0.30, 0.140, 0.034), (0, 0.835, -0.41, 0.110, 0.034)], m['seat'], sides=30, exp=3.4, per=7),
+        loft([(0, 0.79, -0.26, 0.115, 0.045), (0, 0.835, -0.42, 0.125, 0.062), (0, 0.895, -0.58, 0.105, 0.058), (0, 0.940, -0.74, 0.070, 0.038), (0, 0.957, -0.83, 0.040, 0.016)], m['paint'], sides=36, exp=2.8, per=8),
+        loft([(0, 0.900, -0.44, 0.060, 0.018), (0, 0.928, -0.52, 0.090, 0.022), (0, 0.965, -0.66, 0.066, 0.018), (0, 0.980, -0.73, 0.040, 0.008)], m['seat'], sides=24, exp=3.2, per=6),
+        loft([(0, 0.935, -0.80, 0.062, 0.010), (0, 0.940, -0.832, 0.052, 0.010), (0, 0.942, -0.845, 0.036, 0.006)], m['tail'], sides=22, exp=3),
+        # Tail tidy with the plate
+        tube([(0, 0.87, -0.66), (0, 0.76, -0.83), (0, 0.70, -0.90)], 0.014, m['black']), box((0, 0.665, -0.925), (0.155, 0.12, 0.005), m['plate'], bevel=0.002, rot=(0.5, 0, 0)),
+        # Engine, radiator, airbox side
+        box((0, 0.44, 0.10), (0.34, 0.26, 0.36), m['dark'], bevel=0.05, segments=4), box((0, 0.58, 0.20), (0.36, 0.14, 0.20), m['alloy'], bevel=0.03, segments=3, rot=(0.5, 0, 0)),
+        box((0, 0.50, 0.425), (0.34, 0.30, 0.03), m['black'], bevel=0.006, rot=(-0.25, 0, 0)),
+        lathe((0.17, 0.42, 0.00), [(0, 0.045), (0.075, 0.042), (0.088, 0.025), (0.092, 0)], m['dark'], steps=34), lathe((-0.17, 0.42, 0.06), [(0, -0.045), (0.085, -0.042), (0.098, -0.025), (0.102, 0)], m['alloy'], steps=34),
+        # Belly pan
+        loft([(0, 0.245, 0.44, 0.10, 0.045), (0, 0.215, 0.32, 0.165, 0.060), (0, 0.200, 0.10, 0.165, 0.058), (0, 0.205, -0.12, 0.130, 0.050), (0, 0.215, -0.24, 0.08, 0.030)], m['paint'], sides=36, exp=3.0, per=8),
+        # Short four-into-one silencer on the right, low
+        tube([(-0.05, 0.27, 0.05), (-0.09, 0.25, -0.18), (-0.13, 0.275, -0.30)], 0.026, m['steel'], sides=16),
+        loft([(-0.135, 0.285, -0.29, 0.030, 0.030), (-0.155, 0.32, -0.36, 0.055, 0.062), (-0.185, 0.41, -0.56, 0.055, 0.064), (-0.195, 0.44, -0.63, 0.042, 0.050)], m['dark'], sides=28, exp=2.7, per=6),
+        lathe((-0.197, 0.445, -0.642), [(0, 0.012), (0.026, 0.012), (0.034, -0.012), (0.036, 0.02)], m['steel'], axis='z', steps=28, tilt=0.42),
+        c.arc_strip((0, R, -half), R + 0.022, 62, 128, 0.098, m['black'], crown=0.03),
+        spring(m, (0, 0.62, -0.20), (0, 0.42, -0.30), 0.036, 6, 0.007), tube([(0, 0.66, -0.18), (0, 0.38, -0.32)], 0.018, m['gold'], sides=12),
+        loft([(0.108, 0.40, -0.13, 0.010, 0.040), (0.112, 0.375, -0.40, 0.008, 0.030), (0.112, 0.345, -0.71, 0.008, 0.045), (0.112, 0.340, -0.75, 0.006, 0.018)], m['black'], sides=16, exp=3),
+    ]
+    b += mirror_x(lambda s: [
+        # Lamps: a slanted blade with a light line under it
+        loft([(s * 0.040, 0.782, 0.932, 0.008, 0.008), (s * 0.082, 0.800, 0.893, 0.014, 0.017), (s * 0.128, 0.832, 0.822, 0.013, 0.016), (s * 0.160, 0.855, 0.762, 0.006, 0.006)], m['lens'], sides=16, exp=2.6, side_hint=(0, 0, 1)),
+        # Side fairing: two layers with a dark gill between them
+        loft([(s * 0.135, 0.795, 0.84, 0.010, 0.030), (s * 0.180, 0.775, 0.72, 0.014, 0.085), (s * 0.212, 0.725, 0.58, 0.014, 0.140), (s * 0.226, 0.655, 0.42, 0.013, 0.165), (s * 0.220, 0.615, 0.28, 0.011, 0.130), (s * 0.200, 0.635, 0.12, 0.006, 0.050)], m['paint'], sides=28, exp=3.4, per=8),
+        loft([(s * 0.196, 0.50, 0.455, 0.008, 0.030), (s * 0.206, 0.42, 0.40, 0.012, 0.110), (s * 0.204, 0.36, 0.26, 0.012, 0.125), (s * 0.192, 0.31, 0.06, 0.010, 0.085), (s * 0.165, 0.265, -0.16, 0.008, 0.038)], m['paint'], sides=26, exp=3.2, per=8),
+        loft([(s * 0.200, 0.555, 0.50, 0.012, 0.014), (s * 0.214, 0.500, 0.40, 0.012, 0.034), (s * 0.208, 0.485, 0.24, 0.010, 0.026)], m['black'], sides=14, exp=3),
+        loft([(s * 0.198, 0.805, 0.68, 0.004, 0.010), (s * 0.2285, 0.750, 0.53, 0.004, 0.017), (s * 0.2375, 0.690, 0.38, 0.004, 0.015), (s * 0.226, 0.655, 0.25, 0.003, 0.005)], m['white'], sides=14, exp=3),
+        # Winglet
+        box((s * 0.245, 0.755, 0.66), (0.085, 0.007, 0.075), m['dark'], bevel=0.003, rot=(0.1, 0, s * 0.35)),
+        # Aluminium beam frame and long swingarm
+        loft([(s * 0.070, 0.80, 0.42, 0.020, 0.050), (s * 0.145, 0.74, 0.28, 0.020, 0.065), (s * 0.165, 0.66, 0.08, 0.020, 0.062), (s * 0.150, 0.52, -0.10, 0.020, 0.060), (s * 0.135, 0.38, -0.14, 0.018, 0.050)], m['alloy'], sides=18, exp=4),
+        loft([(s * 0.115, 0.40, -0.15, 0.020, 0.050), (s * 0.128, 0.385, -0.36, 0.018, 0.048), (s * 0.130, 0.345, -0.60, 0.016, 0.034), (s * 0.130, R, -half - 0.05, 0.014, 0.026)], m['alloy'], sides=18, exp=4),
+        lathe((s * 0.140, R, -half), [(0, 0.014 * s), (0.020, 0.014 * s), (0.026, 0)], m['steel'], steps=20),
+        tube([(s * 0.12, 0.76, -0.12), (s * 0.115, 0.82, -0.42), (s * 0.07, 0.90, -0.68)], 0.012, m['dark'], sides=8),
+        # Rear sets, clip-on mirrors on the nose, slim indicators
+        box((s * 0.165, 0.455, -0.215), (0.012, 0.13, 0.09), m['alloy'], bevel=0.004), tube([(s * 0.17, 0.46, -0.24), (s * 0.255, 0.465, -0.24)], 0.012, m['dark'], sides=10),
+        tube([(s * 0.155, 0.915, 0.72), (s * 0.245, 1.00, 0.655)], 0.008, m['black'], sides=8),
+        loft([(s * 0.285, 1.030, 0.685, 0.030, 0.014), (s * 0.285, 1.030, 0.655, 0.066, 0.034), (s * 0.285, 1.028, 0.625, 0.068, 0.036)], m['paint'], sides=20, exp=2.8),
+        loft([(s * 0.285, 1.028, 0.6245, 0.060, 0.030), (s * 0.285, 1.028, 0.6225, 0.060, 0.030)], m['steel'], sides=20, exp=2.8, per=1),
+        tube([(s * 0.04, 0.83, -0.74), (s * 0.115, 0.83, -0.77)], 0.006, m['amber'], sides=8),
+        box((s * 0.075, 0.952, -0.62), (0.05, 0.004, 0.10), m['white'], bevel=0.001, rot=(0.28, 0, 0)),
+    ])
+    join(b, 'ChassisMesh', chassis)
+    rider(m, root, steer, hip=(0, 0.925, -0.24), neck=(0, 1.285, 0.085), knee=(0.215, 0.735, 0.085), ankle=(0.205, 0.525, -0.265), grip=(0.310, 0.866, 0.320), racing=True)
+    c.export([root], f'{REPO}/data/build/superbike.glb', f'{REPO}/art/superbike.blend')
+
+
+def slick(m, name, at, radius, width, rim, parent, twin=0.0):
+    """Road tyre with a round profile on a light forged wheel; `twin` adds two front discs of that radius."""
+    w, s = width / 2, radius - rim
+    tyre = [(rim, -w * 0.70)] + [(rim + s * (0.18 + 0.82 * math.cos(a) ** 0.8), w * math.sin(a)) for a in [math.radians(d) for d in range(-84, 85, 12)]] + [(rim, w * 0.70)]
+    parts = [lathe(at, tyre, m['rubber'], steps=60, smooth=60),
+             lathe(at, [(rim + 0.005, -w * 0.74), (rim - 0.004, -w * 0.70), (rim - 0.016, -w * 0.45), (rim - 0.02, 0), (rim - 0.016, w * 0.45), (rim - 0.004, w * 0.70), (rim + 0.005, w * 0.74)], m['dark'], steps=60, smooth=50),
+             lathe(at, [(rim - 0.0005, -w * 0.715), (rim + 0.0035, -w * 0.755), (rim + 0.006, -w * 0.735)], m['paint'], steps=60), lathe(at, [(rim - 0.0005, w * 0.715), (rim + 0.0035, w * 0.755), (rim + 0.006, w * 0.735)], m['paint'], steps=60),
+             lathe(at, [(0, -0.058), (0.020, -0.058), (0.024, -0.045), (0.036, -0.036), (0.040, 0), (0.036, 0.036), (0.024, 0.045), (0.020, 0.058), (0, 0.058)], m['dark'], steps=28)]
+    for i in range(5):
+        for q in (-0.16, 0.16):
+            a = 2 * math.pi * i / 5
+            parts.append(loft([(at[0] + math.copysign(0.012, q), at[1] + math.cos(a + q * 0.5) * 0.034, at[2] + math.sin(a + q * 0.5) * 0.034, 0.012, 0.012),
+                               (at[0] + math.copysign(0.010, q), at[1] + math.cos(a + q * 0.9) * rim * 0.55, at[2] + math.sin(a + q * 0.9) * rim * 0.55, 0.009, 0.009),
+                               (at[0], at[1] + math.cos(a + q * 1.5) * (rim - 0.012), at[2] + math.sin(a + q * 1.5) * (rim - 0.012), 0.012, 0.009)], m['dark'], sides=10, exp=3))
+    for q in ((-1, 1) if twin else (1,)):
+        r, x = twin or 0.11, at[0] + q * 0.066
+        parts.append(lathe((x, at[1], at[2]), [(r * 0.72, -0.0025), (r, -0.0025), (r, 0.0025), (r * 0.72, 0.0025), (r * 0.72, -0.0025)], m['steel'], steps=48))
+        parts += [box((x, at[1] + math.cos(a) * r * 0.55, at[2] + math.sin(a) * r * 0.55), (0.004, r * 0.42, 0.014), m['gold'], bevel=0, rot=(a, 0, 0)) for a in [2 * math.pi * k / 6 for k in range(6)]]
+    node = empty(name, at, parent=parent)
+    join(parts, name + 'Mesh', node)
+    return node
+
+
+if __name__ == '__main__':
+    os.makedirs(f'{REPO}/data/build', exist_ok=True)
+    ARGS = sys.argv[sys.argv.index('--') + 1:]
+    for make in [globals()[n] for n in ARGS[2:]] or [motorbike, scooter, superbike]:
+        make()
+    if len(ARGS) > 2:
+        import preview
+        preview.shots(ARGS[1], views=((2.3, 1.2, 2.4), (-2.2, 1.2, -2.3), (2.9, 0.8, 0.05), (0.4, 1.0, 2.9)), target=(0, 0.80, 0.1), size=(760, 480), samples=10)

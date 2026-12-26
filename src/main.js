@@ -1,4 +1,5 @@
 import { Game } from './core/game.js';
+import { RAPIER } from './core/physics.js';
 import { GameAudio } from './core/audio.js';
 import { loadSettings, saveSettings } from './core/storage.js';
 import { createAutopilot } from './race/autopilot.js';
@@ -120,6 +121,7 @@ try {
   ui.insertAdjacentHTML('beforeend', '<div class="turn" role="status"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 15h36v20H6zM37 25h.1M17 8a16 16 0 0 1 14 0M31 8l-1-5M31 8l-5 1"/></svg>Turn your phone sideways</div>');
   window.__game = game;
   window.__audio = audio;
+  window.__rapier = RAPIER; window.__vehicles = VEHICLES;
   await game.loadLevel(settings.level);
   await game.setVehicle(settings.vehicle);
 

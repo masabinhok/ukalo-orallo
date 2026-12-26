@@ -191,7 +191,21 @@ def jeep(m, police=False):
 
 if __name__ == '__main__':
     c.reset()
-    roots = [bike(n, r) for n in ('motorbike', 'scooter') for r in (False, True)]
+    roots = [bike(n, r) for n in ('motorbike', 'scooter', 'superbike') for r in (False, True)]
+    import supercar
+    fine = supercar.build()
+    light = join([o for o in fine.children_recursive if o.type == 'MESH'], 'supercar_light')
+    world = light.matrix_world.copy()
+    light.parent = None
+    light.matrix_world = world
+    for o in [fine, *fine.children_recursive]:
+        if o.type == 'EMPTY':
+            bpy.data.objects.remove(o)
+    d = light.modifiers.new('fewer', 'DECIMATE')
+    d.ratio = 9000 / sum(len(p.vertices) - 2 for p in light.data.polygons)
+    root = empty('supercar')
+    c.attach(light, root)
+    roots.append(root)
     m = mats()
     for name, make, axle in (('taxi', taxi, (0.66, 1.08, -1.05, 0.28, 0.16)), ('micro', micro, (0.74, 1.5, -1.45, 0.33, 0.2)), ('truck', truck, (0.82, 1.75, -1.7, 0.42, 0.26)),
                              ('jeep', jeep, (0.72, 1.2, -1.15, 0.37, 0.23)), ('police', lambda k: jeep(k, True), (0.72, 1.2, -1.15, 0.37, 0.23))):

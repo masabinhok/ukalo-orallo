@@ -42,9 +42,10 @@ class Faces {
   }
 }
 
-/** Reads the records written by scripts/levels/kathmandu.mjs. */
-function decode(bytes, terrain) {
-  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), out = [];
+/** Reads the records written by scripts/levels/kathmandu.mjs, in lists of `many` houses. */
+export function* decode(bytes, terrain, many = Infinity) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let out = [];
   for (let o = 0; o < v.byteLength;) {
     const n = v.getUint8(o), floors = v.getUint8(o + 1), style = v.getUint8(o + 2), seed = v.getUint8(o + 3), x = v.getInt16(o + 4, true) / 10, z = v.getInt16(o + 6, true) / 10, p = [];
     o += 8;
@@ -53,8 +54,9 @@ function decode(bytes, terrain) {
     let y = Infinity, r = 0;
     for (const q of p) { y = Math.min(y, terrain.heightAt(...q)); r = Math.max(r, Math.hypot(q[0] - x, q[1] - z)); }
     out.push({ p, floors, style, seed, x, z, y, r, top: y + floors * FLOOR });
+    if (out.length >= many) { yield out; out = []; }
   }
-  return out;
+  yield out;
 }
 
 const roofOf = (f, p, y, info) => {
@@ -115,7 +117,7 @@ function temple(f, b) {
  */
 export class CityBuildings {
   static async create(env, look, bytes, terrain, streets, plain, old) {
-    const all = decode(bytes, terrain);
+    const [all] = decode(bytes, terrain);
     return new CityBuildings(env, await loadLayers(look.layers), old ? old(all) : all, terrain, streets, plain);
   }
 
@@ -125,12 +127,19 @@ export class CityBuildings {
     this.material = env.patch(new THREE.MeshStandardMaterial(), { key: 'facade', matt: plain, extend: (shader) => facade(shader, layers) });
     this.group = new THREE.Group();
     this.blocks = new Map();
+    for (const _ of this.add(buildings, '')) { /* the middle is built at once */ }
+  }
+
+  /** Builds the houses of one part of the city, one block at each step; blocks of different parts may overlap. */
+  * add(buildings, part) {
+    const blocks = new Map();
     for (const b of buildings) {
-      const key = this.#key(b.x, b.z);
-      if (!this.blocks.has(key)) this.blocks.set(key, { list: [], cx: (Math.floor(b.x / BLOCK) + 0.5) * BLOCK, cz: (Math.floor(b.z / BLOCK) + 0.5) * BLOCK });
-      this.blocks.get(key).list.push(b);
+      const key = part + this.#key(b.x, b.z);
+      if (!blocks.has(key)) blocks.set(key, { list: [], cx: (Math.floor(b.x / BLOCK) + 0.5) * BLOCK, cz: (Math.floor(b.z / BLOCK) + 0.5) * BLOCK });
+      blocks.get(key).list.push(b);
     }
-    for (const block of this.blocks.values()) {
+    const { terrain } = this;
+    for (const [key, block] of blocks) {
       const f = new Faces();
       for (const b of block.list) {
         if (b.style === TEMPLE) { temple(f, b); continue; }
@@ -147,6 +156,8 @@ export class CityBuildings {
         if (b.eaves) tiled(f, b); else roofOf(f, b.p, b.top, [ROOF, b.seed, 0]);
       }
       block.mesh = this.#mesh(f);
+      this.blocks.set(key, block);
+      yield block;
     }
   }
 
@@ -264,9 +275,7 @@ export class CityBuildings {
 
   /** Solid walls and roofs in the blocks around a point. */
   collide(world, { x, z }) {
-    // Nearest first, so that near houses hide far ones before those are shaded.
     for (const b of this.blocks.values()) {
-      b.mesh.renderOrder = Math.min(0, Math.hypot(b.cx - x, b.cz - z) / 1e4 - 1);
       const d = Math.max(Math.abs(b.cx - x), Math.abs(b.cz - z)) - BLOCK / 2;
       if (d < 90 && !b.collider) {
         const g = b.mesh.geometry;

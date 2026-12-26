@@ -151,7 +151,7 @@ export class Story {
   #delivery(depot) {
     const { world } = this, { nodes } = world.streets;
     let n = null;
-    for (let i = 0; i < 300 && !n; i++) { const q = nodes[Math.floor(Math.random() * nodes.length)], d = flat(q, depot); if (d > 450 && d < 1300 && q.street.half > 2 && Math.abs(q.x) < 1850 && Math.abs(q.z) < 1850 && !world.combat.quiet(q.x, q.z)) n = q; }
+    for (let i = 0; i < 300 && !n; i++) { const q = nodes[Math.floor(Math.random() * nodes.length)], d = flat(q, depot); if (d > 450 && d < 1300 && q.street.half > 2 && Math.abs(q.x) < world.game.level.bound - 170 && Math.abs(q.z) < world.game.level.bound - 170 && !world.combat.quiet(q.x, q.z)) n = q; }
     if (!n) return;
     const d = flat(n, depot), pay = Math.round((60 + d * 0.4) / 10) * 10;
     this.begin({ job: true, title: 'Delivery', pay, steps: [{ go: this.#corner(n.x, n.z), time: Math.round(30 + d / 5.2), text: 'Deliver the parcel' }] });

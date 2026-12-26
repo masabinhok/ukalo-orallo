@@ -3,6 +3,7 @@ import { CityBuildings } from './cityBuildings.js';
 import { Pigeons } from './pigeons.js';
 import { layoutDurbar } from './durbar.js';
 import { StreetNetwork } from './streets.js';
+import { CityTiles } from './tiles.js';
 import { hash2, resample } from './fields.js';
 import { smoothLine } from './line.js';
 import { LOOKS } from './looks.js';
@@ -13,15 +14,15 @@ const STEP = 4, GATES = 10;
 
 /** Central Kathmandu: the open world. */
 export async function createKathmanduLevel(engine) {
-  const [land, houses] = await Promise.all([
+  const [land, houses, lines] = await Promise.all([
     loadLandscape(engine, 'kathmandu', {
       hdri: 'morning', look: LOOKS.city, props: ['highway-props', 'durbar-props'],
       sky: { sunIntensity: 5, sunColor: 0xffe6c4, skyIntensity: 1.1, exposure: 1.1, lamps: true, shadowLayers: 2, shadowReach: 0.7, ground: [0.2, 0.165, 0.13], haze: { density: 0.0005, falloff: 0.004, base: 0 } },
     }),
-    gunzip('kathmandu', 'buildings'),
+    gunzip('kathmandu', 'buildings'), gunzip('kathmandu', 'streets'),
   ]);
   const { data, env, terrain } = land;
-  const streets = new StreetNetwork(data.streets), durbar = layoutDurbar(terrain);
+  const streets = StreetNetwork.unpack(lines), durbar = layoutDurbar(terrain);
   const buildings = await CityBuildings.create(env, LOOKS.city, houses, terrain, streets, engine.quality.ao !== 'full', durbar.old);
   land.add(buildings.group);
   for (const b of buildings.blocks.values()) streets.avoid(b.list);
@@ -34,7 +35,7 @@ export async function createKathmanduLevel(engine) {
 
   // Trees stand in parks and on open plots, never on a street.
   const tree = [430, 34, 1200, 6, 95];
-  land.addProps({ tree_a: tree, tree_b: tree, bush: [100, 18, 500, 0.9], grass: [42, 0, 1200, 0.4] }, [], (cx, cz, size, density) => {
+  const trees = land.addProps({ tree_a: tree, tree_b: tree, bush: [100, 18, 500, 0.9], grass: [42, 0, 1200, 0.4] }, [], (cx, cz, size, density) => {
     const out = [];
     for (let i = 0; i < 26; i++) {
       const r = (k) => hash2(cx * 64 + i, cz * 64 + k, 77), x = (cx + r(0)) * size, z = (cz + r(1)) * size, m = terrain.maskAt(x, z);
@@ -52,16 +53,17 @@ export async function createKathmanduLevel(engine) {
   const pose = (i) => { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)]; return { x: path[i][0], z: path[i][1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) }; };
   const gates = Array.from({ length: GATES + 1 }, (_, i) => ({ ...pose(Math.round(8 + (i / GATES) * (path.length - 14))), width: 9 }));
 
+  const tiles = new CityTiles('kathmandu', engine.renderer, { data, terrain, buildings, streets, trees });
   let world, near = null;
   return {
-    id: 'kathmandu', env, farSun: land.farSun, terrain, streets, buildings, data, square: durbar.square, gates, laps: 0, path, closed: false, open: true,
-    baseAltitude: data.baseAltitude, bound: 2020, spawn: pose(3), showcase: { ...pose(Math.round(path.length * 0.09)), view: 2.6 },
+    id: 'kathmandu', env, farSun: land.farSun, terrain, streets, buildings, tiles, data, square: durbar.square, gates, laps: 0, path, closed: false, open: true,
+    baseAltitude: data.baseAltitude, bound: 3040, spawn: pose(3), showcase: { ...pose(Math.round(path.length * 0.09)), view: 2.6 },
     /** Riders who get lost come back to the closest street, not to the route of the trial. */
     nearestRoad: (p) => { const n = streets.nearest(p.x, p.z, (q) => q.street.half > 1.4), m = n.links[0].to; return { x: n.x, z: n.z, yaw: Math.atan2(m.x - n.x, m.z - n.z) }; },
     addColliders: (w) => { world = w; land.addColliders(w, durbar.colliders); },
     /** Once per physics step: houses near the player become solid. */
     tick: (p) => { near = p; buildings.collide(world, p); },
-    update: (dt, camera) => { land.update(camera); pigeons.update(dt, camera, near); buildings.update(camera, engine.quality.viewScale); },
-    dispose: () => { buildings.dispose(); land.dispose(); },
+    update: (dt, camera) => { tiles.update(dt, near ?? camera.position); land.update(camera); pigeons.update(dt, camera, near); buildings.update(camera, engine.quality.viewScale); },
+    dispose: () => { tiles.dispose(); buildings.dispose(); land.dispose(); },
   };
 }

@@ -1,9 +1,10 @@
 // Central Kathmandu: streets, rivers and every building outline from OpenStreetMap.
 import { distanceField, fbm, hash2, resample, smoothstep } from '../../src/levels/fields.js';
 import { blur, lerp } from '../terrain-lib.mjs';
+import { ringQueries } from './kathmandu-ring.mjs';
 
 const BOX = '(27.674,85.298,27.716,85.343)';
-const LIMIT = 2030, OLD_TOWN = [27.7050, 85.3085];
+const LIMIT = 3054, HALF = 3072, OLD_TOWN = [27.7050, 85.3085];
 // Durbar Square: brick paving from house to house, latitude and longitude left out because it was drawn on the map in metres.
 const SQUARE = [[-1411, -820], [-1382, -825], [-1350, -838], [-1342, -862], [-1309, -881], [-1268, -912], [-1258, -902], [-1265, -858], [-1285, -834], [-1321, -829], [-1351, -835], [-1371, -805], [-1367, -802], [-1374, -769], [-1329, -759], [-1273, -756], [-1275, -732], [-1320, -724], [-1375, -732], [-1395, -742], [-1393, -764], [-1429, -768], [-1462, -746], [-1468, -780], [-1430, -792], [-1428, -806]];
 // Half width in metres and how the street is paved: 2 = main road with a line, 1 = asphalt, 0 = brick or stone lane.
@@ -20,8 +21,18 @@ export default {
     places: `[out:json][timeout:80];(nwr[historic]${BOX};nwr[amenity=place_of_worship]${BOX};nwr[amenity~"^(hospital|police|marketplace|fuel)$"]${BOX};node[place]${BOX};);out tags center;`,
     buildings: `[out:json][timeout:80];way[building]${BOX};out geom;`,
   },
-  heightScale: 0.005, farCell: 256, farSink: 30, shape,
+  heightScale: 0.005, farCell: 256, farSink: 30, ring: 1, shape,
+  /** Adds the ring to the data of the centre; what both hold counts once. */
+  async gather(osm, fetch) {
+    for (const [name, query] of Object.entries(ringQueries())) {
+      const list = osm[name.split('-')[0]], known = new Set(list.map((e) => e.type + e.id));
+      for (const e of await fetch(name, query)) if (!known.has(e.type + e.id)) list.push(e);
+    }
+  },
+  /** Houses of one tile, see `records` in shape(). */
+  tileData: (tx, tz) => Buffer.from(tiles.get(`${tx},${tz}`) ?? []),
 };
+const tiles = new Map();
 
 const inside = ([x, z], m = LIMIT) => Math.abs(x) < m && Math.abs(z) < m;
 const area = (p) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
@@ -30,6 +41,19 @@ const toSegment = (x, z, a, b) => {
   return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
 };
 const contains = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+
+/** Names and widths as JSON, then every line as a start point and steps, in decimetres. StreetNetwork.unpack() reads it. */
+function packStreets(streets) {
+  const starts = [], steps = [], meta = streets.map((s) => {
+    const q = s.p.map((p) => p.map((v) => Math.round(v * 10)));
+    starts.push(...q[0]);
+    for (let i = 1; i < q.length; i++) for (const c of [0, 1]) { const d = q[i][c] - q[i - 1][c]; if (Math.abs(d) > 127) throw new Error('Two street points are too far apart.'); steps.push(d); }
+    return [s.kind, Math.round(s.half * 10) / 10, s.paving, q.length, s.name ?? 0, s.oneway ? 1 : 0];
+  });
+  const json = Buffer.from(JSON.stringify(meta)), pad = Buffer.alloc((4 - (json.length % 4)) % 4, 32), head = Buffer.alloc(4);
+  head.writeUInt32LE(json.length + pad.length);
+  return Buffer.concat([head, json, pad, Buffer.from(Int16Array.from(starts).buffer), Buffer.from(Int8Array.from(steps).buffer)]);
+}
 
 function shape({ N, CELL, MIN, base, osm, toXZ, sample, grid }) {
   const line = (e) => e.geometry.filter(Boolean).map((p) => toXZ(p.lat, p.lon));
@@ -130,9 +154,10 @@ function shape({ N, CELL, MIN, base, osm, toXZ, sample, grid }) {
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const k = z * N + x; h[k] += (fbm((MIN + x * CELL) * 0.05, (MIN + z * CELL) * 0.05, 3, 4) - 0.5) * 0.7 * soft[k] * smoothstep(1, 7, kerb[k]); }
 
   // --- Building records: style 0 brick, 1 plaster, 2 concrete, 3 temple -----------------------------------------
-  const places = osm.places.map((e) => ({ tags: e.tags, xz: toXZ(e.lat ?? e.center.lat, e.lon ?? e.center.lon) })).filter((p) => inside(p.xz, 1980));
+  const places = osm.places.map((e) => ({ tags: e.tags, xz: toXZ(e.lat ?? e.center.lat, e.lon ?? e.center.lon) })).filter((p) => inside(p.xz, 3000));
   const holy = places.filter((p) => p.tags.amenity === 'place_of_worship' || /temple|monastery|stupa|shrine/.test(p.tags.historic ?? ''));
-  const bytes = [], u8 = (v) => bytes.push(v & 255), i16 = (v) => { const q = Math.round(v); u8(q); u8(q >> 8); };
+  let bytes;
+  const middle = [], u8 = (v) => bytes.push(v & 255), i16 = (v) => { const q = Math.round(v); u8(q); u8(q >> 8); };
   let temples = 0;
   for (const b of buildings) {
     const r = hash2(Math.round(b.x * 7), Math.round(b.z * 7), 3), r2 = hash2(Math.round(b.x * 7), Math.round(b.z * 7), 9), town = smoothstep(900, 350, Math.hypot(b.x - old[0], b.z - old[1]));
@@ -141,6 +166,9 @@ function shape({ N, CELL, MIN, base, osm, toXZ, sample, grid }) {
     const guess = b.size < 22 ? 1 + (r2 > 0.6) : b.size > 900 ? 3 + (r2 > 0.5) : Math.round(2.4 + 2.6 * r2 + 0.8 * town);
     b.floors = temple ? 1 + (b.size > 30) + (b.size > 110) : Math.min(14, Math.max(1, parseInt(b.tags['building:levels'], 10) || guess));
     b.y = Math.min(...b.p.map((q) => sample(h, ...q)));
+    // records: the middle square is one file, every tile around it has its own.
+    const tx = Math.floor((b.x + HALF) / 1024), tz = Math.floor((b.z + HALF) / 1024), id = `${tx},${tz}`;
+    if (tx > 0 && tx < 5 && tz > 0 && tz < 5) bytes = middle; else { if (!tiles.has(id)) tiles.set(id, []); bytes = tiles.get(id); }
     u8(b.p.length); u8(b.floors); u8(style); u8(r * 255);
     i16(b.x * 10); i16(b.z * 10);
     for (const q of b.p) { i16((q[0] - b.x) * 20); i16((q[1] - b.z) * 20); }
@@ -152,12 +180,11 @@ function shape({ N, CELL, MIN, base, osm, toXZ, sample, grid }) {
     h,
     // R: distance to the kerb, 0..255 for -8..8 m. G: water. B: green. A: paving.
     masks: [(k) => ((kerb[k] + 8) / 16) * 255, (k) => water[k] * 255, (k) => soft[k] * smoothstep(0, 2, kerb[k]) * 255, (k) => paving[k] * 127],
-    files: { buildings: Buffer.from(bytes) },
+    files: { buildings: Buffer.from(middle), streets: packStreets(streets) },
     info: {
       buildings: buildings.length,
-      streets: streets.map((s) => ({ k: s.kind, w: r1(s.half), v: s.paving, ...(s.name && { n: s.name }), ...(s.oneway && { o: 1 }), p: s.p.flatMap((q) => q.map(r1)) })),
       holy: holy.map((p) => ({ x: r1(p.xz[0]), z: r1(p.xz[1]) })), hospitals: named(/hospital/, 'amenity'), police: named(/police/, 'amenity'), markets: named(/marketplace/, 'amenity'), fuel: named(/fuel/, 'amenity'),
-      districts: named(/./, 'place'),
+      districts: named(/./, 'place').filter((d) => d.name),
     },
     color: (k) => (water[k] > 0.4 ? [70, 110, 130] : kerb[k] < 0 ? (paving[k] === 2 ? [255, 210, 80] : paving[k] ? [225, 225, 225] : [200, 130, 90]) : built[k] ? [120, 95, 85] : green[k] > 0.5 ? [90, 140, 60] : [150, 135, 110]),
   };

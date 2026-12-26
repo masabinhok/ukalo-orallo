@@ -87,6 +87,12 @@ export class InstancedProps {
       .items.push({ kind, e: Float32Array.from(e), x, y: e[13], z, r: kind.radius * scale });
   }
 
+  /** Forgets the cells that touch a rectangle; they are filled again when the camera is near. */
+  clear(x0, z0, x1, z1) {
+    const { cell } = this;
+    for (let cx = Math.floor(x0 / cell); cx <= Math.floor(x1 / cell); cx++) for (let cz = Math.floor(z0 / cell); cz <= Math.floor(z1 / cell); cz++) this.cells.delete(cx * 65536 + cz);
+  }
+
   update(camera) {
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const k of this.kinds.values()) for (const set of k.sets) set.count = 0;

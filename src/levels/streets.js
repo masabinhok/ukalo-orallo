@@ -3,6 +3,19 @@ const keyOf = (x, z) => Math.floor(x / HASH) * 4096 + Math.floor(z / HASH);
 
 /** The streets of a city as a network of points about 6 m apart. */
 export class StreetNetwork {
+  /** Reads what packStreets() in scripts/levels/kathmandu.mjs writes. */
+  static unpack(bytes) {
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), size = v.getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + size)));
+    let a = 4 + size, b = a + meta.length * 4;
+    return new StreetNetwork(meta.map(([k, w, paving, n, name, o]) => {
+      let x = v.getInt16(a, true), z = v.getInt16(a + 2, true);
+      const p = [x / 10, z / 10];
+      a += 4;
+      for (let i = 1; i < n; i++, b += 2) { x += v.getInt8(b); z += v.getInt8(b + 1); p.push(x / 10, z / 10); }
+      return { p, w, v: paving, k, n: name || undefined, o };
+    }));
+  }
+
   constructor(streets) {
     this.nodes = [];
     this.cells = new Map();

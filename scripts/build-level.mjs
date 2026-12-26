@@ -13,7 +13,8 @@ import { elevation, farElevation, gridSampler, overpass, packHeights, planes, pr
 
 const id = process.argv[2];
 const { default: level } = await import(`./levels/${id}.mjs`);
-const N = 2049, CELL = 2, MIN = -((N - 1) * CELL) / 2;
+// With a `ring` of tiles the first download holds the middle square, rough ground around it, and the tiles follow one by one.
+const INNER = 2049, TILE = 512, RING = level.ring ?? 0, N = INNER + 2 * RING * TILE, CELL = 2, MIN = -((N - 1) * CELL) / 2;
 const FAR_N = 513, FAR_CELL = level.farCell ?? 128, FAR_MIN = -((FAR_N - 1) * FAR_CELL) / 2;
 const HEIGHT_SCALE = level.heightScale ?? 0.0125; // metres per step
 const RAW = `data/${id}`, OUT = `public/assets/${id}`, SUN = sunVector(id);
@@ -24,6 +25,7 @@ const geo = projection(level.center);
 // One query, or several by name.
 const osm = typeof level.query === 'string' ? await overpass(level.query, `${RAW}/osm.json`) : {};
 if (!Array.isArray(osm)) for (const [name, query] of Object.entries(level.query)) osm[name] = await overpass(query, `${RAW}/${name}.json`);
+if (level.gather) await level.gather(osm, (name, query) => overpass(query, `${RAW}/${name}.json`));
 const demAt = await elevation(geo, -MIN, RAW);
 const base = new Float32Array(N * N);
 for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) base[z * N + x] = demAt(MIN + x * CELL, MIN + z * CELL);
@@ -43,10 +45,29 @@ const pack = async (name, data) => {
   await fs.writeFile(`${OUT}/${name}.bin`, z);
   console.log(name, `${(z.length / 1048576).toFixed(2)} MB`);
 };
-await pack('height', packHeights(h, N, HEIGHT_SCALE));
-await pack('masks', planes(N, ...masks));
+/** The same plane functions for a square of n x n cells (`step` apart) that starts at (x0, z0). */
+const part = (x0, z0, n, step = 1) => (f) => (k) => f((z0 + Math.floor(k / n) * step) * N + x0 + (k % n) * step);
+const heightsOf = (x0, z0, n, step = 1) => { const at = part(x0, z0, n, step)((k) => h[k]), a = new Float32Array(n * n); for (let k = 0; k < a.length; k++) a[k] = at(k); if (a[0] >= 65536 * HEIGHT_SCALE && n < INNER) throw new Error('A tile starts too high for 16 bits.'); return packHeights(a, n, HEIGHT_SCALE); };
+const lights = [(k) => light[k * 4] & 0xfc, (k) => light[k * 4 + 1] & 0xfc], first = RING * TILE;
+await pack('height', heightsOf(first, first, INNER));
+await pack('masks', planes(INNER, ...masks.map(part(first, first, INNER))));
+if (RING) {
+  const n = (N - 1) / 8 + 1;
+  await pack('outer', Buffer.concat([heightsOf(0, 0, n, 8), planes(n, ...masks.slice(1, 3).map(part(0, 0, n, 8)))]));
+  await fs.rm(`${OUT}/tiles`, { recursive: true, force: true });
+  await fs.mkdir(`${OUT}/tiles`, { recursive: true });
+  let all = 0;
+  const side = (N - 1) / TILE;
+  for (let tz = 0; tz < side; tz++) for (let tx = 0; tx < side; tx++) {
+    if (tx >= RING && tx < side - RING && tz >= RING && tz < side - RING) continue;
+    const z = gzipSync(Buffer.concat([heightsOf(tx * TILE, tz * TILE, TILE + 1), planes(TILE + 1, ...[...masks, ...lights].map(part(tx * TILE, tz * TILE, TILE + 1))), level.tileData(tx, tz)]), { level: 9 });
+    await fs.writeFile(`${OUT}/tiles/${tx}-${tz}.bin`, z);
+    all += z.length;
+  }
+  console.log(`tiles ${(all / 1048576).toFixed(2)} MB in all`);
+}
 for (const [name, data] of Object.entries(files)) await pack(name, data);
-await pack('light', planes(N, (k) => light[k * 4] & 0xfc, (k) => light[k * 4 + 1] & 0xfc));
+await pack('light', planes(INNER, ...lights.map(part(first, first, INNER))));
 
 // --- Distant mountains ---------------------------------------------------------------
 const farAt = await farElevation(geo, -FAR_MIN, level.farFallback ?? 0);
@@ -62,7 +83,7 @@ for (let k = 0; k < far.length; k++) {
 await pack('far', Buffer.concat([packHeights(far, FAR_N, 0.2), planes(FAR_N, (k) => farLight[k * 4], (k) => farLight[k * 4 + 1])]));
 
 await fs.writeFile(`${OUT}/level.json`, JSON.stringify({
-  n: N, cell: CELL, heightScale: HEIGHT_SCALE, heightOffset: Math.floor(Math.round(h[0] / HEIGHT_SCALE) / 65536) * 65536 * HEIGHT_SCALE || undefined, baseAltitude: Math.round(lo), pathStep: info.pathStep,
+  n: N, ...(RING && { inner: INNER, tile: TILE }), cell: CELL, heightScale: HEIGHT_SCALE, heightOffset: Math.floor(Math.round(h[first * N + first] / HEIGHT_SCALE) / 65536) * 65536 * HEIGHT_SCALE || undefined, baseAltitude: Math.round(lo), pathStep: info.pathStep,
   far: { n: FAR_N, cell: FAR_CELL, heightScale: 0.2, offset: -1500 }, ...info,
 }));
 

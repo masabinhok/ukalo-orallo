@@ -16,7 +16,7 @@ export async function gunzip(level, name) {
 }
 
 /** Undoes packHeights() from scripts/terrain-lib.mjs. */
-function unpackHeights(bytes, n, scale, offset = 0) {
+export function unpackHeights(bytes, n, scale, offset = 0) {
   const out = new Float32Array(n * n), size = n * n;
   let rowStart = 0, q = 0;
   for (let k = 0; k < size; k++) {
@@ -28,11 +28,33 @@ function unpackHeights(bytes, n, scale, offset = 0) {
   return out;
 }
 
-const interleave = (planes, n, channels) => {
+export const interleave = (planes, n, channels) => {
   const out = new Uint8Array(n * n * 4), size = n * n;
   for (let c = 0; c < channels; c++) for (let k = 0; k < size; k++) out[k * 4 + c] = planes[c * size + k];
   return out;
 };
+
+/** Sets the middle square into the rough ground of the whole map; Terrain.patch() brings the details later. */
+function widen(middle, outer, { n, inner, heightScale }) {
+  const m = (n - 1) / 8 + 1, rough = unpackHeights(outer, m, heightScale), size = m * m, first = (n - inner) / 2;
+  const heights = new Float32Array(n * n), masks = new Uint8Array(n * n * 4), light = new Uint8Array(n * n * 4).fill(255);
+  for (let z = 0; z < n; z++) {
+    const row = z >= first && z < first + inner, zi = Math.min(m - 2, z >> 3), fz = z / 8 - zi;
+    for (let x = 0; x < n; x++) {
+      if (row && x === first) { x += inner - 1; continue; }
+      const xi = Math.min(m - 2, x >> 3), fx = x / 8 - xi, a = zi * m + xi, k = z * n + x, mix = (from, o) => (from[o + a] * (1 - fx) + from[o + a + 1] * fx) * (1 - fz) + (from[o + a + m] * (1 - fx) + from[o + a + m + 1] * fx) * fz;
+      heights[k] = mix(rough, 0);
+      masks[k * 4] = 255; masks[k * 4 + 1] = mix(outer, size * 2); masks[k * 4 + 2] = mix(outer, size * 3);
+    }
+    if (row) {
+      const from = (z - first) * inner, to = z * n + first;
+      heights.set(middle.heights.subarray(from, from + inner), to);
+      masks.set(middle.masks.subarray(from * 4, (from + inner) * 4), to * 4);
+      light.set(middle.light.subarray(from * 4, (from + inner) * 4), to * 4);
+    }
+  }
+  return { heights, masks, light };
+}
 
 /**
  * Loads what every real place shares: sky, terrain, distant mountains and the prop materials.
@@ -41,16 +63,16 @@ const interleave = (planes, n, channels) => {
 export async function loadLandscape(engine, id, { hdri, look, sky, props: file, only }) {
   const res = await fetch(`${BASE}${id}/level.json`);
   if (!res.ok) throw new Error(`Could not load ${id} (${res.status})`);
-  const data = await res.json(), { n, cell } = data;
-  const [env, heightBytes, maskBytes, lightBytes, farBytes, geometries] = await Promise.all([
+  const data = await res.json(), { n, cell, inner = n } = data;
+  const [env, heightBytes, maskBytes, lightBytes, farBytes, outer, geometries] = await Promise.all([
     Environment.load(engine, { hdri: `${BASE}hdri/${hdri}.hdr`, sunAzimuth: SUNS[id].azimuth, ...sky }),
-    ...['height', 'masks', 'light', 'far'].map((name) => gunzip(id, name)), loadProps(file, only && new Set(only)),
+    ...['height', 'masks', 'light', 'far'].map((name) => gunzip(id, name)), inner < n ? gunzip(id, 'outer') : null, loadProps(file, only && new Set(only)),
   ]);
   env.baseAltitude = data.baseAltitude;
 
   // Normals are derived here instead of being shipped.
-  const heights = unpackHeights(heightBytes, n, data.heightScale, data.heightOffset);
-  const light = interleave(lightBytes, n, 2);
+  let heights = unpackHeights(heightBytes, inner, data.heightScale, data.heightOffset), masks = interleave(maskBytes, inner, 4), light = interleave(lightBytes, inner, 2);
+  if (outer) ({ heights, masks, light } = widen({ heights, masks, light }, outer, data));
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
     const k = z * n + x;
     const nx = heights[x ? k - 1 : k] - heights[x < n - 1 ? k + 1 : k], nz = heights[z ? k - n : k] - heights[z < n - 1 ? k + n : k];
@@ -58,7 +80,7 @@ export async function loadLandscape(engine, id, { hdri, look, sky, props: file, 
     light[k * 4 + 2] = nx * l + 127.5;
     light[k * 4 + 3] = nz * l + 127.5;
   }
-  const terrain = await Terrain.create(env, { n, cell, heights, masks: interleave(maskBytes, n, 4), light }, look);
+  const terrain = await Terrain.create(env, { n, cell, heights, masks, light }, look);
   terrain.lods.forEach((l) => { l.renderOrder = 1; }); // after the props, which hide much of it
   engine.scene.add(terrain.group);
 
@@ -90,11 +112,12 @@ export async function loadLandscape(engine, id, { hdri, look, sky, props: file, 
       if (scatter) set.fill = (cx, cz) => scatter(cx, cz, set.cell, engine.quality.scatter).forEach(place);
       engine.scene.add(set.group);
       props.push(set);
+      return set;
     },
     /** Extra meshes of the level, removed and freed together with it. */
     add(...objects) { extras.push(...objects); engine.scene.add(...objects); },
     addColliders(world, colliders) {
-      terrain.addCollider(world);
+      terrain.addCollider(world, data);
       for (const { shape, x, y, z, yaw = 0 } of colliders) {
         const d = shape.length === 3 ? RAPIER.ColliderDesc.cuboid(...shape) : shape.length === 2 ? RAPIER.ColliderDesc.cylinder(...shape) : RAPIER.ColliderDesc.ball(shape[0]);
         world.createCollider(d.setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }).setFriction(0.2));

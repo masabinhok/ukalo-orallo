@@ -170,9 +170,9 @@ export class Terrain {
     this.matrix = new THREE.Matrix4();
   }
 
-  #chunkBounds() {
+  #chunkBounds(x0 = 0, z0 = 0, size = this.n) {
     const { n, cell, heights, min } = this, out = [];
-    for (let cz = 0; cz + 1 < n; cz += CHUNK) for (let cx = 0; cx + 1 < n; cx += CHUNK) {
+    for (let cz = z0; cz + 1 < z0 + size; cz += CHUNK) for (let cx = x0; cx + 1 < x0 + size; cx += CHUNK) {
       let lo = Infinity, hi = -Infinity;
       for (let z = cz; z <= Math.min(cz + CHUNK, n - 1); z += 2) for (let x = cx; x <= Math.min(cx + CHUNK, n - 1); x += 2) {
         const h = heights[z * n + x];
@@ -183,6 +183,31 @@ export class Terrain {
       out.push({ x, z, box: new THREE.Box3(new THREE.Vector3(x, lo - 4, z), new THREE.Vector3(x + s, hi + 2, z + s)) });
     }
     return out;
+  }
+
+  /**
+   * Puts the fine data of a square of n x n cells at cell (x0, z0) in place of the rough ground.
+   * light holds the baked sun and sky; its normals are worked out here. A generator, so that no frame waits for all of it.
+   */
+  * patch(renderer, x0, z0, n, { heights, masks, light }) {
+    const N = this.n, own = this.textures.map((t) => t.image.data);
+    for (let z = 0; z < n; z++) this.heights.set(heights.subarray(z * n, (z + 1) * n), (z0 + z) * N + x0);
+    yield;
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+      const k = z * n + x, q = (z0 + z) * N + x0 + x, h = this.heights;
+      const nx = h[x0 + x ? q - 1 : q] - h[x0 + x < N - 1 ? q + 1 : q], nz = h[z0 + z ? q - N : q] - h[z0 + z < N - 1 ? q + N : q], l = 127.5 / Math.hypot(nx, 2 * this.cell, nz);
+      light[k * 4 + 2] = nx * l + 127.5; light[k * 4 + 3] = nz * l + 127.5;
+    }
+    yield;
+    for (const [i, part, width] of [[1, masks, 4], [2, light, 4]]) for (let z = 0; z < n; z++) own[i].set(part.subarray(z * n * width, (z + 1) * n * width), ((z0 + z) * N + x0) * width);
+    for (const [i, part] of [heights, masks, light].entries()) {
+      const to = this.textures[i], from = new THREE.DataTexture(part, n, n, to.format, to.type);
+      yield;
+      renderer.copyTextureToTexture(from, to, null, new THREE.Vector2(x0, z0));
+    }
+    yield;
+    for (const c of this.#chunkBounds(x0, z0, n)) { const old = this.chunks.find((q) => q.x === c.x && q.z === c.z); old.box = c.box; }
+    if (this.world) { yield; this.#solid(x0, z0, n); }
   }
 
   /** Chooses a detail level for every visible chunk. */
@@ -230,11 +255,21 @@ export class Terrain {
     return this.look.surface(this.maskAt(x, z));
   }
 
-  addCollider(world) {
-    const { n, heights, size } = this;
-    const h = new Float32Array(n * n); // Rapier wants column-major data
-    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) h[x * n + z] = heights[z * n + x];
-    return world.createCollider(RAPIER.ColliderDesc.heightfield(n - 1, n - 1, h, { x: size, y: 1, z: size }).setFriction(0.4));
+  /** One solid ground, or with `tiles` the middle square and each tile around it on its own. */
+  addCollider(world, { inner = this.n, tile } = {}) {
+    this.world = world;
+    this.solids = new Map();
+    const first = (this.n - inner) / 2;
+    if (tile) for (let z = 0; z + 1 < this.n; z += tile) for (let x = 0; x + 1 < this.n; x += tile) if (x < first || z < first || x + 1 >= first + inner || z + 1 >= first + inner) this.#solid(x, z, tile + 1);
+    this.#solid(first, first, inner);
+  }
+
+  #solid(x0, z0, n) {
+    const key = `${x0},${z0}`, old = this.solids.get(key), h = new Float32Array(n * n), size = (n - 1) * this.cell; // Rapier wants column-major data
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) h[x * n + z] = this.heights[(z0 + z) * this.n + x0 + x];
+    const at = (v) => this.min + v * this.cell + size / 2;
+    this.solids.set(key, this.world.createCollider(RAPIER.ColliderDesc.heightfield(n - 1, n - 1, h, { x: size, y: 1, z: size }).setTranslation(at(x0), 0, at(z0)).setFriction(0.4)));
+    if (old) this.world.removeCollider(old, false);
   }
 
   dispose() {

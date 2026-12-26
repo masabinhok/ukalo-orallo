@@ -102,9 +102,7 @@ Measured at 1920 × 1080 on one laptop, in live play. The percentage is the reso
 |---|---|---|---|---|---|
 | RTX 4060, High | 60 fps, 100 % | 60 fps, 100 % | 60 fps, 100 % | 60 fps, 100 % | 60 fps, 90–100 % |
 | Intel UHD, Low | 60 fps, 90 % | 60 fps, 90 % | 60 fps, 90 % | 60 fps, 100 % | 60 fps, 90–100 % |
-| Intel UHD, Medium | 60 fps, 70 % | 60 fps, 60–70 % | 58 fps, 60 % * | 60 fps, 60 % * | 58 fps, 70 % * |
-
-\* Measured while a web browser was using the same graphics chip.
+| Intel UHD, Medium | 60 fps, 70 % | 59–60 fps, 60–70 % | 58–60 fps, 70–80 % | 60 fps, 70 % | 60 fps, 70 % |
 
 ## How it is made
 

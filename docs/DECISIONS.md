@@ -74,3 +74,4 @@
 - 2026-12-26 — Touch controls appear with the first touch and leave with the first key, so there is no setting for them. Rings with one word each, no panels.
 - 2026-12-26 — Aim is a switch on a phone, because a thumb cannot hold it and shoot; the fire button also turns the view while it is held.
 - 2026-12-26 — On a phone held sideways the vehicle's bars and the route line are left out, so that the start button and the map credits stay on the screen.
+- 2026-12-26 — Medium draws two shadow layers instead of three and plants a little less far, because Nagarkot, Thorong La and the BP Highway sat at the lowest resolution on the Intel chip.

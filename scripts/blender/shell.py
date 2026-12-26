@@ -222,3 +222,42 @@ def caliper(m, at, radius, side, colour='caliper'):
         a = 2.0 + i * 0.13
         pts.append((at[0], at[1] + math.sin(a) * radius * 0.86, at[2] + math.cos(a) * radius * 0.86, 0.036, 0.030))
     return [c.loft(pts, m[colour], sides=10, exp=5, per=2)]
+
+
+def steel_wheel(m, name, root, at, radius, width, side, rim=None, holes=10, colour='rim', cap='steel', lugs=0, twin=False):
+    """Pressed steel wheel with a hub cap, or a lorry wheel with nuts; `twin` puts a second tyre inside."""
+    rim = rim or radius * 0.62
+    w, x, y, z, s, o = width / 2, at[0], at[1], at[2], radius - (rim or radius * 0.62), side
+    tyre = [(rim - 0.004, -0.80), (rim + s * 0.14, -0.96), (rim + s * 0.48, -1), (rim + s * 0.80, -0.93), (radius - 0.005, -0.78), (radius, -0.60), (radius, -0.38), (radius - 0.008, -0.36), (radius - 0.008, -0.30), (radius, -0.28), (radius, -0.05),
+            (radius - 0.008, -0.03), (radius - 0.008, 0.03), (radius, 0.05), (radius, 0.28), (radius - 0.008, 0.30), (radius - 0.008, 0.36), (radius, 0.38), (radius, 0.60), (radius - 0.005, 0.78), (rim + s * 0.80, 0.93), (rim + s * 0.48, 1), (rim + s * 0.14, 0.96), (rim - 0.004, 0.80)]
+    parts = [c.lathe((x + dx, y, z), [(r, k * w) for r, k in tyre], m['rubber'], steps=48, smooth=50) for dx in ((0, -side * (width + 0.03)) if twin else (0,))]
+    dish = -0.35 if twin else 0.42
+    parts += [c.lathe(at, [(rim + 0.006, w * 0.82 * o), (rim - 0.004, w * 0.86 * o), (rim - 0.012, w * 0.78 * o), (rim - 0.022, w * 0.40 * o), (rim - 0.03, w * dish * o), (rim * 0.80, w * (dish + 0.10) * o), (rim * 0.62, w * (dish + 0.22) * o), (rim * 0.44, w * (dish + 0.14) * o), (0, w * (dish + 0.14) * o)], m[colour], steps=48, smooth=40)]
+    for i in range(holes):
+        a = 2 * math.pi * i / holes
+        parts.append(c.lathe((x + w * (dish + 0.135) * o, y + math.cos(a) * rim * 0.735, z + math.sin(a) * rim * 0.735), [(0, 0.006 * o), (rim * 0.085, 0.006 * o), (rim * 0.085, -0.006 * o)], m['black'], steps=10))
+    h = w * (dish + 0.14)
+    parts.append(c.lathe(at, [(0, (h + 0.045) * o), (rim * 0.16, (h + 0.042) * o), (rim * 0.27, (h + 0.024) * o), (rim * 0.31, h * o)], m[cap], steps=28, smooth=50))
+    for i in range(lugs):
+        a = 2 * math.pi * i / lugs
+        parts.append(c.lathe((x + h * o, y + math.cos(a) * rim * 0.42, z + math.sin(a) * rim * 0.42), [(0, 0.030 * o), (0.012, 0.030 * o), (0.012, -0.004 * o)], m['steel'], steps=6))
+    node = c.empty(name, at, parent=root)
+    c.join(parts, name + '_mesh', node)
+    return node
+
+
+def words(text, at, size, mat, facing=1, depth=0.004, turn=0):
+    """Raised capitals, centred at `at`; facing 1 is readable from the front, -1 from behind, turn in degrees about the height."""
+    cu = bpy.data.curves.new('words', 'FONT')
+    cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y, cu.resolution_u = text, size, depth, 'CENTER', 'CENTER', 1
+    ob = bpy.data.objects.new('words', cu)
+    bpy.context.scene.collection.objects.link(ob)
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(ob)
+    from mathutils import Matrix
+    me.transform(Matrix.Translation(c.P(at)) @ Matrix.Rotation(math.radians((0 if facing > 0 else 180) + turn), 4, 'Z') @ Matrix.Rotation(math.radians(90), 4, 'X'))
+    me.materials.clear()
+    me.materials.append(mat)
+    out = bpy.data.objects.new('words', me)
+    bpy.context.scene.collection.objects.link(out)
+    return out

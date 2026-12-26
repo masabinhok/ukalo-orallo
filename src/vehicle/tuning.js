@@ -54,7 +54,7 @@ export const VEHICLES = {
     view: { back: 5.3, up: 1.75, look: 0.95, eye: 0.98, front: 0.35 },
   },
   taxi: {
-    label: 'Taxi', spec: '800 cc · 94 km/h', cabin: true, street: true, paint: [0.62, 0.61, 0.58],
+    label: 'Taxi', model: 'taxi', spec: '800 cc · 94 km/h', cabin: true, street: true, paint: [0.62, 0.61, 0.58],
     blurb: 'Small, light and quick through the traffic.',
     wheelBase: 2.13, track: 1.32, wheelRadius: 0.28, halfWidth: 0.75, length: 3.45, height: 1.42, mass: 620,
     suspension: { rest: 0.2, stiffness: 85, damping: 12 }, sway: 1,
@@ -65,7 +65,7 @@ export const VEHICLES = {
     view: { back: 5.1, up: 1.95, look: 1.15, eye: 1.18, front: 0.82 },
   },
   micro: {
-    label: 'Microbus', spec: '2.5 l · 83 km/h', cabin: true, street: true, paint: [0.6, 0.6, 0.56],
+    label: 'Microbus', model: 'micro', spec: '2.5 l · 83 km/h', cabin: true, street: true, paint: [0.6, 0.6, 0.56],
     blurb: 'Tall and heavy. Brake early.',
     wheelBase: 2.95, track: 1.48, wheelRadius: 0.33, halfWidth: 0.86, length: 4.7, height: 1.92, mass: 1100,
     suspension: { rest: 0.22, stiffness: 65, damping: 9.5 }, sway: 1.5,
@@ -76,7 +76,7 @@ export const VEHICLES = {
     view: { back: 6.5, up: 2.7, look: 1.6, eye: 1.5, front: 1.98 },
   },
   truck: {
-    label: 'Truck', spec: '3.9 l · 68 km/h', cabin: true, street: true, paint: [0.5, 0.13, 0.03],
+    label: 'Truck', model: 'truck', spec: '3.9 l · 68 km/h', cabin: true, street: true, paint: [0.5, 0.13, 0.03],
     blurb: 'Slow to start and slow to stop. Everything else moves aside.',
     wheelBase: 3.45, track: 1.64, wheelRadius: 0.42, halfWidth: 1.02, length: 5.5, height: 2.2, mass: 2400,
     suspension: { rest: 0.24, stiffness: 75, damping: 13 }, sway: 1.1,

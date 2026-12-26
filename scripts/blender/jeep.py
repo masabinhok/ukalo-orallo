@@ -9,10 +9,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as c  # noqa: E402
 from common import box, empty, join, lathe, loft, material, mirror_x, tube  # noqa: E402
-from shell import Shell, alloy_wheel, between, caliper, quad  # noqa: E402
+from shell import Shell, alloy_wheel, between, caliper, quad, words  # noqa: E402
 
-ARGS = sys.argv[sys.argv.index('--') + 1:]
-REPO = ARGS[0]
 R, FRONT, REAR, HALF = 0.37, 1.20, -1.15, 0.72
 
 
@@ -63,7 +61,7 @@ def flare(m, z, front):
     return out
 
 
-def body(m):
+def body(m, police=False):
     t, k = Shell(TUB, -1.86, 1.78, [(-1.86, 0), (1.4, 0), (1.78, 0.05)], [(-1.86, 0.03), (-1.5, 0)], sharp=(1, 2)), Shell(CAB, -1.84, 0.66, [(-1.84, 0), (0.2, 0.02), (0.66, 0.07)], [(-1.84, 0.03), (-1.5, 0)], sharp=(1,))
     T, K = (lambda r: r / 7), (lambda r: r / 6)
     p = [t.body(m['paint'], 80, 56, [(FRONT, R, 0.455, 0.50), (REAR, R, 0.455, 0.50)], m['black']), k.body(m['paint'], 70, 48)]
@@ -100,21 +98,35 @@ def body(m):
                              loft([(s * 0.95, 1.21, 0.4945, 0.076, 0.100), (s * 0.95, 1.21, 0.492, 0.076, 0.100)], m['steel'], sides=22, exp=4, per=1)])
     p += [tube([(-0.80, 0.98, 1.02), (-0.835, 1.03, 0.92), (-0.835, 1.10, 0.66), (-0.80, 1.35, 0.52), (-0.765, 1.68, 0.40), (-0.765, 1.76, 0.38)], 0.030, m['dark'], sides=14), loft([(-0.765, 1.75, 0.36, 0.038, 0.038), (-0.765, 1.79, 0.42, 0.042, 0.045), (-0.765, 1.79, 0.49, 0.036, 0.040)], m['dark'], sides=16, exp=4)]
     p += [tube([(x, 1.125, 0.66), (x + 0.30, 1.30, 0.575)], 0.007, m['black'], sides=6) for x in (-0.42, 0.10)] + [tube([(0.74, 1.10, 0.62), (0.75, 1.95, 0.52)], [0.005, 0.002], m['black'], sides=5)]
-    # Roof rack: rails, slats, a rolled tarpaulin, two boxes, a jerrycan, a light bar.
-    p += mirror_x(lambda s: [tube([(s * 0.62, 1.80, 0.12), (s * 0.62, 1.80, -1.60)], 0.014, m['dark'], sides=10), tube([(s * 0.62, 1.88, 0.10), (s * 0.62, 1.88, -1.58)], 0.011, m['dark'], sides=10)] + [tube([(s * 0.62, 1.70, z), (s * 0.62, 1.88, z)], 0.010, m['dark'], sides=8) for z in (0.08, -0.45, -1.0, -1.55)])
-    p += [box((0, 1.80, 0.08 - i * 0.18), (1.24, 0.012, 0.05), m['dark'], 0.004, 1) for i in range(10)] + [tube([(-0.62, y, z), (0.62, y, z)], 0.011, m['dark'], sides=10) for y in (1.88,) for z in (0.10, -1.58)]
-    p += [loft([(-0.46, 1.895, -0.18, 0.06, 0.06), (-0.42, 1.90, -0.18, 0.085, 0.085), (0.42, 1.90, -0.18, 0.085, 0.085), (0.46, 1.895, -0.18, 0.06, 0.06)], m['canvas'], sides=20, side_hint=(0, 0, 1), exp=2.2, wrinkle=0.010), box((0.20, 1.93, -0.70), (0.62, 0.24, 0.42), m['dark'], 0.03, 3), box((0.20, 2.055, -0.70), (0.64, 0.03, 0.44), m['black'], 0.012, 2),
-          loft([(-0.36, 1.82, -0.70, 0.085, 0.17), (-0.36, 2.02, -0.70, 0.085, 0.17), (-0.36, 2.07, -0.70, 0.05, 0.12)], m['paint'], sides=18, exp=5, per=2), box((0, 1.845, 0.155), (0.86, 0.05, 0.04), m['black'], 0.01, 2), box((0, 1.845, 0.177), (0.82, 0.03, 0.006), m['lamp'], 0.002, 1)]
+    if police:
+        p += beacons(m)
+    else:  # Roof rack: rails, slats, a rolled tarpaulin, two boxes, a jerrycan, a light bar.
+        p += mirror_x(lambda s: [tube([(s * 0.62, 1.80, 0.12), (s * 0.62, 1.80, -1.60)], 0.014, m['dark'], sides=10), tube([(s * 0.62, 1.88, 0.10), (s * 0.62, 1.88, -1.58)], 0.011, m['dark'], sides=10)] + [tube([(s * 0.62, 1.70, z), (s * 0.62, 1.88, z)], 0.010, m['dark'], sides=8) for z in (0.08, -0.45, -1.0, -1.55)])
+        p += [box((0, 1.80, 0.08 - i * 0.18), (1.24, 0.012, 0.05), m['dark'], 0.004, 1) for i in range(10)] + [tube([(-0.62, y, z), (0.62, y, z)], 0.011, m['dark'], sides=10) for y in (1.88,) for z in (0.10, -1.58)]
+        p += [loft([(-0.46, 1.895, -0.18, 0.06, 0.06), (-0.42, 1.90, -0.18, 0.085, 0.085), (0.42, 1.90, -0.18, 0.085, 0.085), (0.46, 1.895, -0.18, 0.06, 0.06)], m['canvas'], sides=20, side_hint=(0, 0, 1), exp=2.2, wrinkle=0.010), box((0.20, 1.93, -0.70), (0.62, 0.24, 0.42), m['dark'], 0.03, 3), box((0.20, 2.055, -0.70), (0.64, 0.03, 0.44), m['black'], 0.012, 2),
+              loft([(-0.36, 1.82, -0.70, 0.085, 0.17), (-0.36, 2.02, -0.70, 0.085, 0.17), (-0.36, 2.07, -0.70, 0.05, 0.12)], m['paint'], sides=18, exp=5, per=2), box((0, 1.845, 0.155), (0.86, 0.05, 0.04), m['black'], 0.01, 2), box((0, 1.845, 0.177), (0.82, 0.03, 0.006), m['lamp'], 0.002, 1)]
     # Tail: upright lamps, spare wheel, ladder.
     p += mirror_x(lambda s: [box((s * 0.665, 0.86, -1.862), (0.10, 0.25, 0.03), m['dark'], 0.012, 2), box((s * 0.665, 0.92, -1.880), (0.078, 0.095, 0.012), m['tail'], 0.006, 2), box((s * 0.665, 0.81, -1.880), (0.078, 0.07, 0.012), m['amber'], 0.006, 2)])
     p += [box((-0.44, 0.70, -1.885), (0.34, 0.095, 0.008), m['plate'], 0.002, 1), box((0.10, 1.0, -1.90), (0.18, 0.18, 0.10), m['dark'], 0.02, 2)]
-    p += [tube([(x, 1.88, -1.60), (x, 1.78, -1.87), (x, 0.70, -1.93)], 0.011, m['dark'], sides=8) for x in (-0.66, -0.44)] + [tube([(-0.66, y, -1.925 + 0.02 * i), (-0.44, y, -1.925 + 0.02 * i)], 0.009, m['dark'], sides=8) for i, y in enumerate((0.85, 1.10, 1.35, 1.60))]
+    p += [] if police else [tube([(x, 1.88, -1.60), (x, 1.78, -1.87), (x, 0.70, -1.93)], 0.011, m['dark'], sides=8) for x in (-0.66, -0.44)] + [tube([(-0.66, y, -1.925 + 0.02 * i), (-0.44, y, -1.925 + 0.02 * i)], 0.009, m['dark'], sides=8) for i, y in enumerate((0.85, 1.10, 1.35, 1.60))]
     # Frame, axles, springs.
     p += [box((0, 0.46, 0), (0.98, 0.14, 3.5), m['black'], 0.02, 1)] + [tube([(-0.62, R, z), (0.62, R, z)], 0.045, m['black'], sides=12) for z in (FRONT, REAR)] + [lathe((0.1, R, z), [(0, -0.10), (0.10, -0.07), (0.12, 0), (0.10, 0.07), (0, 0.10)], m['black'], steps=20) for z in (FRONT, REAR)]
     for z in (FRONT, REAR):
         for q in (1, -1):
             p += caliper(m, (q * (HALF - 0.03), R, z), 0.16, q)
     return p
+
+
+def beacons(m):
+    """Blue light bar, white doors with letters, search lamp."""
+    red, blue = material('BeaconRed', (0.5, 0.02, 0.015), 0.12), material('BeaconBlue', (0.02, 0.06, 0.5), 0.12)
+    p = [box((0, 1.735, -0.20), (1.06, 0.035, 0.22), m['black'], 0.01, 2), box((0, 1.785, -0.20), (0.16, 0.075, 0.18), m['white'], 0.02, 3), box((0.31, 1.790, -0.20), (0.44, 0.09, 0.20), red, 0.035, 4), box((-0.31, 1.790, -0.20), (0.44, 0.09, 0.20), blue, 0.035, 4)]
+    p += mirror_x(lambda s: [box((s * 0.822, 0.84, 0.01), (0.012, 0.20, 1.28), m['white'], 0.004, 1), words('POLICE', (s * 0.830, 0.84, 0.01), 0.20, blue_paint(), 1, 0.002, turn=s * 90)])
+    return p
+
+
+def blue_paint():
+    return material('Lettering', (0.02, 0.05, 0.22), 0.4)
 
 
 def tread(m, at, radius, w):
@@ -130,7 +142,7 @@ def tread(m, at, radius, w):
     return out
 
 
-def build():
+def build(police=False):
     m = mats()
     root = empty('jeep')
     spare = alloy_wheel(m, 'spare', root, (0, 0, 0), 0.345, 0.21, -1, spokes=6, rim=0.225, disc=0.1)
@@ -140,7 +152,7 @@ def build():
     w.parent = None
     w.matrix_world = Matrix.Translation(c.P((0.10, 1.03, -2.03))) @ Matrix.Rotation(math.radians(-90), 4, 'Z')
     bpy.data.objects.remove(spare)
-    join(body(m) + [w], 'jeep_mesh', root)
+    join(body(m, police) + [w], 'jeep_mesh', root)
     for z, end in ((FRONT, 'F'), (REAR, 'R')):
         for q, side in ((1, 'L'), (-1, 'R')):
             at = (q * HALF, R, z)
@@ -153,9 +165,12 @@ def build():
 
 
 if __name__ == '__main__':
+    ARGS = sys.argv[sys.argv.index('--') + 1:]
+    REPO = ARGS[0]
     c.reset()
-    root = build()
-    c.export([root], f'{REPO}/data/build/jeep.glb', f'{REPO}/art/jeep.blend')
+    root = build(len(ARGS) > 2)
+    if len(ARGS) < 3:  # a third argument only shows the police version
+        c.export([root], f'{REPO}/data/build/jeep.glb', f'{REPO}/art/jeep.blend')
     if len(ARGS) > 1:
         import preview
         preview.shots(ARGS[1], views=((3.4, 1.9, 4.6), (-3.4, 2.0, -4.6), (5.6, 1.2, 0.0), (0.4, 1.4, 5.8)), target=(0, 0.95, 0), size=(760, 480), samples=10)

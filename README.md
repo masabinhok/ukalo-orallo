@@ -90,6 +90,7 @@ Checks, using headless Chromium on the built game (`npx playwright install chrom
 | `node scripts/drive-check.mjs cars` (or `police`, `flank`, `race:0` to `race:2`) | Cars, police jeeps, enemies, street races |
 | `node scripts/crash-check.mjs`, `feel-check.mjs`, `street-check.mjs` | Collisions, handling, life in the street |
 | `node scripts/touch-check.mjs` | Plays with fingers on a simulated phone |
+| `node scripts/save-check.mjs` | Starts the city from saved games at every part of the day |
 | `node scripts/night-check.mjs` | Looks at many places by day and night |
 
 Set `CHROME` to a full Chromium to let the checks draw on an NVIDIA card, and run `node scripts/perf.mjs` to measure frame rates or `node scripts/hitch.mjs` to find slow frames.

@@ -5,6 +5,8 @@ export const MORNING = 9.6; // the hour whose sun is in the sky picture
 const MOON = new THREE.Vector3(-0.45, 0.72, 0.5).normalize();
 const step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+const ORANGE = new THREE.Color(1, 0.42, 0.14); // low sun
+
 /** Moves the sun: one hour of the city is one minute. Dusk, stars, street lamps and lit windows follow. */
 export class Day {
   constructor(game, hour = MORNING) {
@@ -58,7 +60,7 @@ export class Day {
     u.uDay.value = day; u.uDusk.value = dusk; u.uDark.value = dark;
     const night = height < -0.05, warm = 1 - step(0.03, 0.5, height);
     const strength = night ? 0.13 * step(0.05, 0.2, -height) : step(-0.03, 0.22, height), color = (this.color ??= new THREE.Color()).copy(base.color);
-    if (night) color.setRGB(0.5, 0.68, 1); else color.lerp(this.orange ??= new THREE.Color(1, 0.42, 0.14), warm * 0.85);
+    if (night) color.setRGB(0.5, 0.68, 1); else color.lerp(ORANGE, warm * 0.85);
     const from = night ? MOON : sun;
     env.sunDirection.copy(from);
     if (from.y < 0.06) env.sunDirection.setY(0.06).normalize(); // shadows of endless length help nobody
@@ -69,7 +71,7 @@ export class Day {
     scene.environmentRotation.y = backdrop.environmentRotation.y = -u.uTurn.value;
     env.hazeColor.copy(base.haze).multiplyScalar(day * 0.97);
     env.hazeColor.r += 0.26 * dusk + 0.012 * dark; env.hazeColor.g += 0.12 * dusk + 0.017 * dark; env.hazeColor.b += 0.1 * dusk + 0.034 * dark;
-    env.uniforms.uHazeSun.value.copy(base.hazeSun).multiplyScalar(day).lerp(this.orange, dusk * 0.6).lerp(env.hazeColor, dark);
+    env.uniforms.uHazeSun.value.copy(base.hazeSun).multiplyScalar(day).lerp(ORANGE, dusk * 0.6).lerp(env.hazeColor, dark);
     env.uniforms.uNight.value = dark;
     game.engine.exposure = base.exposure * (1 + 0.75 * dark);
   }

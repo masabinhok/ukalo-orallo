@@ -105,3 +105,13 @@ Open the image. Check one view from riding height, one from the air (tiling and 
 | Hard edge where the play area ends | Blend added detail back to the raw elevation over the last 200 m |
 | Whole picture black for some views | One invalid pixel, spread by the bloom. Hide groups one by one, then look for `normalize` of a zero vector or an unclamped normal; `scripts/night-check.mjs` sweeps for it |
 | Material three times too bright | It was not passed through `env.patch()` |
+
+## Maps larger than one download
+
+Kathmandu does this in `src/levels/tiles.js`; the terrain part is `Terrain.patch()`.
+
+- Keep one full-size height, mask and light texture. Fill the outside from a rough grid (every 8th cell) and overwrite squares with `renderer.copyTextureToTexture()` from a plain `DataTexture`: only that square is uploaded.
+- Fetch further ahead than anything is drawn, and build each part in a generator with about 2.5 ms per frame. That gave no frame over 26 ms on the RTX.
+- Give the ground collider one heightfield per part and replace it only after the new one exists.
+- Small props that were scattered over the rough ground are in the wrong places: clear those cells when the part arrives.
+- Measure frame rates while riding too. Standing still says little, and any other program on the same chip spoils the numbers.

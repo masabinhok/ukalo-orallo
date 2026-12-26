@@ -47,10 +47,15 @@ export class VehicleVisual {
     const [f, r] = vehicle.wheels;
     this.heave += ((f.compression + r.compression) * -0.3 - this.heave) * k;
     this.dive += (-vehicle.accel * 0.006 + (f.compression - r.compression) * 0.25 - this.dive) * k;
+    const lift = THREE.MathUtils.clamp((Math.abs(vehicle.accel) - 7.2) * 0.06, 0, 0.16) * Math.sign(vehicle.accel) * (Math.abs(vehicle.lean) < 0.25 && vehicle.grounded ? 1 : 0), half = this.t.wheelBase / 2;
+    this.lift = (this.lift ?? 0) + (lift * (lift < 0 ? 0.35 : 1) - (this.lift ?? 0)) * (1 - Math.exp(-5 * dt));
+    this.leaner.rotation.x = -this.lift;
+    this.leaner.position.y += Math.abs(Math.sin(this.lift)) * half; // it turns about the wheel that stays down
     this.chassis.position.y = this.heave;
     this.chassis.rotation.x = this.dive;
     const speed = Math.abs(vehicle.speed);
-    this.steering.rotation.y = (vehicle.steer * 0.5) / (1 + speed * 0.22);
+    // At walking pace the bars turn; faster, a bike is steered by leaning.
+    this.steering.rotation.y = (vehicle.steer * 0.62) / (1 + speed * 0.2);
     this.front.rotation.x = f.spin;
     this.rear.rotation.x = r.spin;
     // Riders keep their eyes level and look into the corner.

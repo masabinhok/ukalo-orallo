@@ -150,7 +150,7 @@ export class Shell {
       <h2>${MODES[this.mode]}</h2>
       ${this.#segments('vehicle', Object.entries(VEHICLES).filter(([, x]) => !x.street).map(([id, x]) => [id, x.label]), 'Vehicle')}
       <p class="blurb">${esc(v.blurb)}</p>
-      <dl class="stats">${bar('Top speed', v.topSpeed, 32)}${bar('Pull from standstill', v.launch, 5.4)}${bar('Grip on dirt', v.grip.dirt, 1)}${bar('Tight turns', 1 / v.minRadius, 0.42)}</dl>
+      <dl class="stats">${bar('Top speed', v.topSpeed, 84)}${bar('Pull from standstill', v.launch, 10.6)}${bar('Grip on dirt', v.grip.dirt, 1)}${bar('Tight turns', 1 / v.minRadius, 0.42)}</dl>
       ${this.#segments('level', Object.entries(PLACES), 'Place')}
       ${this.mode === 'trial' ? `<p class="best">Best time <b>${best ? formatTime(best.time) : 'none yet'}</b></p>` : ''}
       <button class="go" data-do="start" data-value="${this.mode}" data-first>${this.mode === 'trial' ? 'Start the trial' : 'Start riding'}</button>

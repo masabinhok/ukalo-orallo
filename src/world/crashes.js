@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RAPIER } from '../core/physics.js';
 import { VEHICLES } from '../vehicle/tuning.js';
 
-const MASS = { motorbike: 150, scooter: 120, taxi: 620, micro: 1100, truck: 2400, jeep: 900, police: 900 };
+const MASS = { motorbike: 150, scooter: 120, superbike: 190, supercar: 1250, taxi: 620, micro: 1100, truck: 2400, jeep: 900, police: 900 };
 const NEAR = 7.5, THROWN = 8; // metres around a vehicle that are checked, m/s lost at once that throw a rider off
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 

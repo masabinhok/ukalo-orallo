@@ -4,7 +4,7 @@ import { hash2 } from '../levels/fields.js';
 import { Fleet, FLEET } from './fleet.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const PAINTS = { motorbike: [[0.24, 0.016, 0.012], [0.02, 0.02, 0.024], [0.02, 0.06, 0.2], [0.3, 0.3, 0.3]], scooter: [[0.045, 0.16, 0.19], [0.5, 0.48, 0.44], [0.3, 0.03, 0.05], [0.3, 0.2, 0.03]], taxi: [[0.62, 0.61, 0.58]], micro: [[0.6, 0.6, 0.56], [0.12, 0.3, 0.2], [0.55, 0.42, 0.3]], truck: [[0.5, 0.13, 0.03], [0.06, 0.16, 0.36], [0.06, 0.25, 0.12]], jeep: [[0.1, 0.13, 0.07], [0.42, 0.36, 0.24], [0.02, 0.02, 0.024], [0.3, 0.03, 0.02]] };
+const PAINTS = { superbike: [[0.42, 0.006, 0.01], [0.01, 0.05, 0.3], [0.03, 0.03, 0.034]], supercar: [[0.46, 0.085, 0.002], [0.3, 0.004, 0.006], [0.55, 0.36, 0.0], [0.02, 0.05, 0.16]], motorbike: [[0.24, 0.016, 0.012], [0.02, 0.02, 0.024], [0.02, 0.06, 0.2], [0.3, 0.3, 0.3]], scooter: [[0.045, 0.16, 0.19], [0.5, 0.48, 0.44], [0.3, 0.03, 0.05], [0.3, 0.2, 0.03]], taxi: [[0.62, 0.61, 0.58]], micro: [[0.6, 0.6, 0.56], [0.12, 0.3, 0.2], [0.55, 0.42, 0.3]], truck: [[0.5, 0.13, 0.03], [0.06, 0.16, 0.36], [0.06, 0.25, 0.12]], jeep: [[0.1, 0.13, 0.07], [0.42, 0.36, 0.24], [0.02, 0.02, 0.024], [0.3, 0.03, 0.02]] };
 const MIX = ['motorbike_rider', 'motorbike_rider', 'scooter_rider', 'scooter_rider', 'scooter_rider', 'taxi', 'taxi', 'micro', 'truck', 'jeep'];
 /** How far somebody stands from the side of a vehicle. */
 export function beside(p, at, yaw, length, width) {
@@ -145,7 +145,7 @@ export class Traffic {
       const m = n.links.find((l) => l.to.street === n.street)?.to;
       if (!m || Math.hypot(n.x - x, n.z - z) < 4) continue;
       const car = n.street.half > 3.3 && hash2(n.id, 6, 3) < 0.4, h = Math.atan2(m.x - n.x, m.z - n.z), side = hash2(n.id, 1, 3) > 0.5 ? 1 : -1, o = (n.street.half + (car ? 0.6 : n.street.half > 3 ? 0.35 : -0.35)) * side;
-      const r = hash2(n.id, 2, 3), kind = car ? (r > 0.55 ? 'taxi' : r > 0.25 ? 'jeep' : 'micro') : r > 0.45 ? 'scooter' : 'motorbike', px = n.x + Math.cos(h) * o, pz = n.z - Math.sin(h) * o;
+      const r = hash2(n.id, 2, 3), kind = car ? (r > 0.96 ? 'supercar' : r > 0.55 ? 'taxi' : r > 0.25 ? 'jeep' : 'micro') : r > 0.45 ? 'scooter' : r > 0.05 ? 'motorbike' : 'superbike', px = n.x + Math.cos(h) * o, pz = n.z - Math.sin(h) * o;
       if (this.terrain.maskAt(px, pz).road < 6.9) continue; // would stand in a side street
       if (car) { const e = (x, k) => ({ x: x.x + Math.cos(h) * k, y: this.terrain.heightAt(x.x, x.z) + 1, z: x.z - Math.sin(h) * k }), reach = o + side * 1.5; if (this.world.free(e(n, 0), e(n, reach)) < 1 || this.world.free(e(m, 0), e(m, reach)) < 1) continue; } // a house stands there
       const item = this.add(kind, px, pz, h + (car ? (side > 0 ? 0 : Math.PI) : (hash2(n.id, 4, 3) - 0.5) * 0.5 + side * 0.5), paintOf(kind, hash2(n.id, 5, 3)), true);

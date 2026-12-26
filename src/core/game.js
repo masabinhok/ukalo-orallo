@@ -290,7 +290,7 @@ export class Game {
     if (this.state !== 'paused') this.open?.frame(dt, alpha);
     if (this.cinematic) this.cinematic(engine.camera, dt, this);
     else if (!this.open?.onFoot) {
-      camera.update(dt, { ...this.pose, speed: vehicle.speed, lean: vehicle.lean, head: visual.head, impact: vehicle.impact, surface: vehicle.surface },
+      camera.update(dt, { ...this.pose, speed: vehicle.speed, lean: vehicle.lean, accel: vehicle.accel, head: visual.head, impact: vehicle.impact, surface: vehicle.surface },
         (x, z) => level.terrain.heightAt(x, z), (from, to) => this.#freePath(from, to));
     }
     if (this.state !== 'paused') this.#fly(dt); 

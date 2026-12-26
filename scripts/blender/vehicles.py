@@ -239,8 +239,9 @@ def motorbike():
     steer = empty('Steering', (0, 0.90, 0.36), tilt=-rake, parent=root)
     axis = lambda t, x=0.0, fwd=0.0: (x, R + math.cos(rake) * t + math.sin(rake) * fwd, half - math.sin(rake) * t + math.cos(rake) * fwd)
 
-    wheel(m, 'WheelFront', (0, R, half), R, 0.092, 0.222, 5, 0.12, steer)
-    wheel(m, 'WheelRear', (0, R, -half), R, 0.118, 0.215, 5, 0, root)
+    m['gold'] = m['alloy']
+    slick(m, 'WheelFront', (0, R, half), R, 0.105, 0.228, steer, twin=0.135)
+    slick(m, 'WheelRear', (0, R, -half), R, 0.135, 0.222, root, twin=0)
 
     # Fork, lights, bars
     f = mirror_x(lambda s: [
@@ -248,7 +249,7 @@ def motorbike():
         tube([axis(-0.03, s * 0.092), axis(0.02, s * 0.092), axis(0.4, s * 0.092)], [0.02, 0.026, 0.0235], m['alloy'], sides=14),
         box((s * 0.07, R, half), (0.05, 0.03, 0.03), m['alloy'], bevel=0.008)])
     f += [box(axis(0.72), (0.235, 0.034, 0.062), m['dark'], rot=(-rake, 0, 0)), box(axis(0.56), (0.235, 0.036, 0.066), m['dark'], rot=(-rake, 0, 0)),
-          box((0.075, R + 0.085, half - 0.095), (0.03, 0.09, 0.05), m['dark'], rot=(0.8, 0, 0)),
+          box((0.075, R + 0.085, half - 0.105), (0.034, 0.09, 0.05), m['dark'], rot=(0.8, 0, 0)),
           c.arc_strip((0, R, half), R + 0.034, 28, 162, 0.062, m['paint'], crown=0.03)]
     f += mirror_x(lambda s: tube([(s * 0.05, R + 0.29, half + 0.0), axis(0.3, s * 0.085)], 0.006, m['black'], sides=6))
     lamp = (0, 0.925, 0.495)
@@ -317,12 +318,8 @@ def motorbike():
         loft([(0.112, 0.40, -0.14, 0.012, 0.055), (0.115, 0.375, -0.40, 0.012, 0.04), (0.112, 0.335, -0.70, 0.012, 0.05), (0.112, 0.33, -0.745, 0.008, 0.02)], m['black'], sides=18, exp=3),
         tube([(0.115, 0.36, 0.08), (0.17, 0.35, 0.13), (0.215, 0.35, 0.13)], 0.007, m['steel'], sides=8),
         tube([(-0.115, 0.30, -0.02), (-0.165, 0.29, 0.11), (-0.215, 0.305, 0.12)], 0.007, m['steel'], sides=8),
-        # Rack with a rolled blanket
-        loft([(-0.20, 0.985, -0.63, 0.055, 0.055), (-0.17, 0.985, -0.63, 0.072, 0.07), (0, 0.985, -0.63, 0.075, 0.072), (0.17, 0.985, -0.63, 0.072, 0.07), (0.20, 0.985, -0.63, 0.055, 0.055)],
-             m['canvas'], side_hint=(0, 0, 1), wrinkle=0.008, wrinkle_scale=14, sides=26, exp=2.1),
     ]
-    b += mirror_x(lambda s: loft([(s * 0.095, 0.985, -0.63, 0.079, 0.076), (s * 0.115, 0.985, -0.63, 0.079, 0.076)], m['leather'], side_hint=(0, 0, 1), sides=26, exp=2.1, per=1))
-    b += mirror_x(lambda s: tube([(s * 0.11, 0.86, -0.42), (s * 0.12, 0.915, -0.52), (s * 0.11, 0.915, -0.76), (0, 0.915, -0.80)], 0.009, m['steel'], sides=8))
+    b += mirror_x(lambda s: tube([(s * 0.115, 0.85, -0.50), (s * 0.128, 0.895, -0.60), (s * 0.115, 0.935, -0.80), (s * 0.05, 0.94, -0.865), (0, 0.94, -0.87)], 0.0105, m['steel'], sides=8))
     b += indicators(m, 0.13, 0.80, -0.80, 0.06)
     join(b, 'ChassisMesh', chassis)
 

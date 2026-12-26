@@ -22,7 +22,7 @@ export const VEHICLES = {
     maxLean: 0.7, gears: [30], idleHz: 14, revHz: 64, tone: 1.3,
   },
   jeep: {
-    label: 'Jeep', spec: '2.4 l · 101 km/h', cabin: true, paint: [0.1, 0.13, 0.07],
+    label: 'Jeep', model: 'jeep', spec: '2.4 l · 101 km/h', cabin: true, paint: [0.1, 0.13, 0.07],
     blurb: 'Climbs over anything and holds on loose ground. Wide, so mind the houses.',
     wheelBase: 2.35, track: 1.44, wheelRadius: 0.37, halfWidth: 0.88, length: 3.85, height: 1.75, mass: 900,
     suspension: { rest: 0.26, stiffness: 70, damping: 11 }, sway: 1.2,

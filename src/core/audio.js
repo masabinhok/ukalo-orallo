@@ -7,6 +7,7 @@ const LAYERS = [12, 19, 30, 47, 72];
 // Pitches of the horns; a pair a third apart sounds like a car.
 const HORNS = {
   motorbike: { notes: [430, 436], wave: 'square', q: 0.8 }, scooter: { notes: [560, 568], wave: 'square', q: 1.1 },
+  supercar: { notes: [440, 554], wave: 'sawtooth', q: 0.8 }, superbike: { notes: [523], wave: 'square', q: 1.6 },
   taxi: { notes: [392, 494], wave: 'sawtooth', q: 0.8 }, micro: { notes: [349, 440], wave: 'sawtooth', q: 0.8 }, jeep: { notes: [330, 415], wave: 'sawtooth', q: 0.7 },
   truck: { notes: [294, 370], wave: 'sawtooth', q: 0.6, tune: [1, 1.26, 1.5, 2, 1.5, 1.26] },
 };

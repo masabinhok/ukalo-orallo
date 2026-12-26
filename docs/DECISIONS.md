@@ -71,3 +71,6 @@
 - 2026-12-26 — Kathmandu grows by a ring of 1 km parts to 6 x 6 km. The street network of the whole map is loaded at once (0.2 MB), so that routes and the map work everywhere.
 - 2026-12-26 — Parts of the city stay in memory once loaded: all of them together are small, and coming back never waits.
 - 2026-12-26 — Until a part has loaded, its ground is a rough 16 m grid; it is fetched 1300 m ahead, further than houses are drawn.
+- 2026-12-26 — Touch controls appear with the first touch and leave with the first key, so there is no setting for them. Rings with one word each, no panels.
+- 2026-12-26 — Aim is a switch on a phone, because a thumb cannot hold it and shoot; the fire button also turns the view while it is held.
+- 2026-12-26 — On a phone held sideways the vehicle's bars and the route line are left out, so that the start button and the map credits stay on the screen.

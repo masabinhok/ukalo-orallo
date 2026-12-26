@@ -19,7 +19,7 @@ for (let i = first; i <= last; i++) {
     g.simulate(0.6);
     if (s.hint?.[1] !== `Talk to ${s.contacts[mission.from].name}`) return { title: mission.title, ok: false, log: ['no hint', s.hint] };
     s.use();
-    let time = 0, step = -1;
+    let time = 0, step = -1; o.fled = -99;
     while (s.active === mission && time < 400) {
       combat.health = 100; combat.dead = 0; o.player.fallen = false;
       if (s.at !== step) { step = s.at; log.push(`${step}:${Object.keys(s.step_)[0]}@${Math.round(time)}`); }
@@ -27,7 +27,7 @@ for (let i = first; i <= last; i++) {
       if (q.go || (q.fight && !s.foes) || (q.chase && !s.runner)) go({ x: s.target.x + 2, z: s.target.z });
       else if (q.fight) { const c = s.foes.find((c) => c.mode !== 'down'); if (c && time % 4 < 0.5) combat.hit(c, 80, o.walker.position); }
       else if (q.chase) go({ x: s.target.x + 4, z: s.target.z + 3 });
-      else if (q.lose) { const n = o.streets.nodes[Math.floor(Math.random() * o.streets.nodes.length)]; if (time % 60 < 0.5) { go(n); combat.lose(); combat.unseen = 5; } } // a jump counts as having slipped away
+      else if (q.lose) { const n = o.streets.nodes[Math.floor(Math.random() * o.streets.nodes.length)]; if (time - (o.fled ?? -99) > (combat.unseen ? 60 : 12)) { o.fled = time; go(n); combat.lose(); combat.unseen = 5; } } // runs on when seen; a jump counts as having slipped away
       time += g.simulate(0.5);
     }
     return { title: mission.title, ok: o.purse.story === index + 1 && o.purse.money >= before + mission.pay, seconds: Math.round(time), ms: Math.round(performance.now() - start), paid: o.purse.money - before, log: log.join(' '), ended: g.hud.r.banner.textContent, at: [Math.round(o.walker.position.x), Math.round(o.walker.position.z)] };

@@ -35,7 +35,7 @@ export class Combat {
   get fighters() { return this.world.crowd.list.filter((c) => (c.role === 'enemy' || c.role === 'police') && c.mode !== 'down'); }
 
   /** Temples and stupas are quiet places: no weapon is drawn there, by anybody. */
-  quiet(x, z) { return this.world.game.level.data.holy.some((h) => (h.x - x) ** 2 + (h.z - z) ** 2 < QUIET * QUIET); }
+  quiet(x, z) { return this.world.game.level.square?.has(x, z) ||  this.world.game.level.data.holy.some((h) => (h.x - x) ** 2 + (h.z - z) ** 2 < QUIET * QUIET); }
 
   // --- The player ---------------------------------------------------------
 

@@ -66,6 +66,22 @@ const roofOf = (f, p, y, info) => {
   }
 };
 
+/** Tiled eaves round an old house: a slope that starts outside the wall and ends on the roof. */
+function tiled(f, b) {
+  const n = b.p.length, out = b.p.map((q, i) => {
+    const a = b.p[(i + n - 1) % n], c = b.p[(i + 1) % n], la = Math.hypot(q[0] - a[0], q[1] - a[1]), lc = Math.hypot(c[0] - q[0], c[1] - q[1]);
+    const na = [-(q[1] - a[1]) / la, (q[0] - a[0]) / la], nc = [-(c[1] - q[1]) / lc, (c[0] - q[0]) / lc], x = na[0] + nc[0], z = na[1] + nc[1], k = 2 / Math.max(0.7, x * x + z * z);
+    return [x * k, z * k]; // one metre outwards on both walls
+  });
+  const top = b.y + b.floors * FLOOR + (b.floors > 1 ? 0.9 : 0.2), ring = (d, y) => b.p.map((q, i) => [q[0] + out[i][0] * d, y, q[1] + out[i][1] * d]), low = ring(0.95, top - 0.55), high = ring(-1.1, top + 0.65), wall = ring(0, top - 0.95);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, a = b.p[i], c = b.p[j], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, nx = -(c[1] - a[1]) / l, nz = (c[0] - a[0]) / l;
+    f.quad(low[i], low[j], high[j], high[i], [nx * 0.5, 0.86, nz * 0.5], [l, 2.4], [TILE, b.seed, 0]);
+    f.quad(low[j], low[i], wall[i], wall[j], [nx * 0.4, -0.9, nz * 0.4], [l, 1], [TEMPLE, b.seed, 1]);
+  }
+  roofOf(f, high.map((q) => [q[0], q[2]]), top + 0.62, [TILE, b.seed, 0]);
+}
+
 /** Tiered temple on a stepped plinth, fitted to the outline. */
 function temple(f, b) {
   let long = 0, yaw = 0;
@@ -98,8 +114,9 @@ function temple(f, b) {
  * tanks and stair heads are only built around the camera, and collision shapes around the player.
  */
 export class CityBuildings {
-  static async create(env, look, bytes, terrain, streets, plain) {
-    return new CityBuildings(env, await loadLayers(look.layers), decode(bytes, terrain), terrain, streets, plain);
+  static async create(env, look, bytes, terrain, streets, plain, old) {
+    const all = decode(bytes, terrain);
+    return new CityBuildings(env, await loadLayers(look.layers), old ? old(all) : all, terrain, streets, plain);
   }
 
   /** `plain` leaves out the mirrored sky in the windows. */
@@ -118,15 +135,16 @@ export class CityBuildings {
       for (const b of block.list) {
         if (b.style === TEMPLE) { temple(f, b); continue; }
         b.fronts = b.p.map((a, i) => {
+          if (b.bare) return false; // a palace has no shops
           const c = b.p[(i + 1) % b.p.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]), nx = -(c[1] - a[1]) / len, nz = (c[0] - a[0]) / len;
           return len > 2 && terrain.maskAt((a[0] + c[0]) / 2 + nx * 2.2, (a[1] + c[1]) / 2 + nz * 2.2).road < 9.2;
         });
         const h = b.floors * FLOOR + (b.floors > 1 ? 0.9 : 0.2);
         b.p.forEach((a, i) => {
           const c = b.p[(i + 1) % b.p.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
-          f.quad([a[0], b.y - 1, a[1]], [c[0], b.y - 1, c[1]], [c[0], b.y + h, c[1]], [a[0], b.y + h, a[1]], [-(c[1] - a[1]) / len, 0, (c[0] - a[0]) / len], [len, h + 1, -1], [b.style, b.seed, b.fronts[i] ? 1 : 0]);
+          f.quad([a[0], b.y - 1, a[1]], [c[0], b.y - 1, c[1]], [c[0], b.y + h, c[1]], [a[0], b.y + h, a[1]], [-(c[1] - a[1]) / len, 0, (c[0] - a[0]) / len], [len, h + 1, -1], [b.style, b.seed, b.white ? 3 : b.fronts[i] ? 1 : 0]);
         });
-        roofOf(f, b.p, b.top, [ROOF, b.seed, 0]);
+        if (b.eaves) tiled(f, b); else roofOf(f, b.p, b.top, [ROOF, b.seed, 0]);
       }
       block.mesh = this.#mesh(f);
     }
@@ -201,7 +219,7 @@ export class CityBuildings {
           if (s < 0.24 && b.floors > 1) at(u, 0.62, b.y + 3.3 + s * 6, 0.09, 1.5, 0.95, [SLAB, Math.floor(s * 990), 2]);
         }
       });
-      if (b.r > 3.4) {
+      if (b.r > 3.4 && !b.eaves && !b.bare) {
         const yaw = r(3) * 3, ox = b.x + (r(4) - 0.5) * b.r * 0.5, oz = b.z + (r(5) - 0.5) * b.r * 0.5;
         if (r(6) > 0.35) f.box(ox, b.top, oz, 2.6, 2.3, 3.2, yaw, [b.style === BRICK ? BRICK : CONCRETE, b.seed, 0]);
         if (r(7) > 0.3) {
@@ -332,7 +350,7 @@ const FACADE = /* glsl */`
 
     if ( kind < 2.5 ) {
       bool isBrick = kind < 0.5, bare = kind > 1.5;
-      vec3 paint = housePaint( hash1( vec2( seed, 2.0 ) ) ) * rough;
+      vec3 paint = ( special > 2.5 ? vec3( 0.70, 0.68, 0.62 ) : housePaint( hash1( vec2( seed, 2.0 ) ) ) ) * rough;
       c = isBrick ? brick : paint;
       if ( isBrick ) bump = mix( brickN.rg * 2.0 - 1.0, vec2( 0.0 ), soft );
       float level = floor( uv.y / 2.9 ), fy = uv.y - level * 2.9, len = vWall.z;
@@ -350,7 +368,7 @@ const FACADE = /* glsl */`
         float into = max( - dot( ray, vFaceN ), 0.08 );
         vec2 slide = vec2( dot( ray, along ), ray.y ) / into;
         float pick = hash1( vec2( bay + seed * 91.0, level + 3.0 ) );
-        bool shop = level < 0.5 && special > 0.5;
+        bool shop = level < 0.5 && special > 0.5 && special < 1.5;
         if ( shop ) {
           float w = bw * 0.5 - 0.17;
           if ( abs( fx ) < w && fy < 2.35 ) {

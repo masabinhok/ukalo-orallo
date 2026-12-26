@@ -4,6 +4,8 @@ import { blur, lerp } from '../terrain-lib.mjs';
 
 const BOX = '(27.674,85.298,27.716,85.343)';
 const LIMIT = 2030, OLD_TOWN = [27.7050, 85.3085];
+// Durbar Square: brick paving from house to house, latitude and longitude left out because it was drawn on the map in metres.
+const SQUARE = [[-1411, -820], [-1382, -825], [-1350, -838], [-1342, -862], [-1309, -881], [-1268, -912], [-1258, -902], [-1265, -858], [-1285, -834], [-1321, -829], [-1351, -835], [-1371, -805], [-1367, -802], [-1374, -769], [-1329, -759], [-1273, -756], [-1275, -732], [-1320, -724], [-1375, -732], [-1395, -742], [-1393, -764], [-1429, -768], [-1462, -746], [-1468, -780], [-1430, -792], [-1428, -806]];
 // Half width in metres and how the street is paved: 2 = main road with a line, 1 = asphalt, 0 = brick or stone lane.
 const STREETS = {
   trunk: [8, 2], primary: [7, 2], secondary: [5.5, 2], tertiary: [4.2, 1], unclassified: [3.2, 1], residential: [2.8, 1], living_street: [2.4, 0],
@@ -92,6 +94,11 @@ function shape({ N, CELL, MIN, base, osm, toXZ, sample, grid }) {
       const d = toSegment(MIN + x * CELL, MIN + z * CELL, a, b) - s.half, k = z * N + x;
       if (d < kerb[k]) { kerb[k] = d; paving[k] = s.paving; }
     }
+  }
+
+  for (let z = cellRange(-820, 100)[0]; z <= cellRange(-820, 100)[1]; z++) for (let x = cellRange(-1365, 110)[0]; x <= cellRange(-1365, 110)[1]; x++) {
+    const k = z * N + x;
+    if (contains(SQUARE, MIN + x * CELL, MIN + z * CELL)) { kerb[k] = Math.min(kerb[k], -2.5); paving[k] = 0; }
   }
 
   // --- Rivers ----------------------------------------------------------------------------------------------

@@ -57,6 +57,6 @@ Milestone 2 finished on 2026-12-25. Final frame rates at 1080p are in the README
 - [ ] F. New places
   - [x] Nagarkot: 4.7 km up the real road, forest, hotels, view tower, the Himalaya behind. Trials: motorbike 355.4 s, scooter 393.2 s, jeep 408.5 s. Intel Low 60 fps at 90 %, RTX 4060 High 60 at 100 %
   - [x] Thorong La: 4.4 km over snow from High Camp to the pass, snow and ice with their own grip, blowing snow. Trials: 283.8 / 303.7 / 327.5 s. Intel Low and RTX 4060 High 60 fps at 100 %
-  - [ ] Durbar Square in detail
+  - [x] Durbar Square: 16 models on their mapped outlines (Taleju, Maju Dega, Kasthamandap, Basantapur tower, Gaddi Baithak and others), steps that can be climbed on foot, brick paving, tiled eaves on the old town, pigeons, no weapons or harm anywhere on the square. `scripts/square-check.mjs`. Intel Low 60 fps at 100 %, RTX 4060 High 60 at 90 %
   - [ ] Larger Kathmandu, loaded in pieces
 - [ ] G. Touch controls, phone setting, all checks, README

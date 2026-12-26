@@ -65,3 +65,6 @@
 - 2026-12-25 — The Thorong La trail is drawn 8 m wide and at most 20 % steep, wider and gentler than the real footpath, so that a jeep fits.
 - 2026-12-25 — Snow on Nagarkot's horizon starts about 1,000 m lower than on the highway, as in winter, so the Himalaya stands out.
 - 2026-12-25 — The test rider allows for the grip of the ground it is on and slows down when it leaves the line.
+- 2026-12-26 — The whole of Durbar Square is a quiet zone, not only the ground next to each temple; jobs and police avoid it.
+- 2026-12-26 — The walker finds ledges itself, because the physics library's step function never lifted it onto stairs.
+- 2026-12-26 — The police check no longer asks for a speed: it depends on the street the jeep starts in, and failed as often before the square was built.

@@ -6,6 +6,7 @@ import { StreetNetwork } from './streets.js';
 import { CityTiles } from './tiles.js';
 import { hash2, resample } from './fields.js';
 import { smoothLine } from './line.js';
+import { StreetDetail } from './streetDetail.js';
 import { createSkyline } from './skyline.js';
 import { LOOKS } from './looks.js';
 
@@ -18,7 +19,7 @@ export async function createKathmanduLevel(engine) {
   const [land, houses, lines] = await Promise.all([
     loadLandscape(engine, 'kathmandu', {
       hdri: 'morning', look: LOOKS.city, props: ['highway-props', 'durbar-props'],
-      sky: { sunIntensity: 5, sunColor: 0xffe6c4, skyIntensity: 1.1, exposure: 1.1, lamps: true, shadowLayers: 2, shadowReach: 0.7, ground: [0.2, 0.165, 0.13], haze: { density: 0.0005, falloff: 0.004, base: 0 } },
+      sky: { sunIntensity: 5.6, sunColor: 0xffe3bd, skyIntensity: 1.05, shade: [1.16, 1.0, 0.80], exposure: 1.08, lamps: true, shadowLayers: 2, shadowReach: 0.7, ground: [0.2, 0.165, 0.13], haze: { density: 0.0005, falloff: 0.004, base: 0 } },
     }),
     gunzip('kathmandu', 'buildings'), gunzip('kathmandu', 'streets'),
   ]);
@@ -29,6 +30,8 @@ export async function createKathmanduLevel(engine) {
   const skyline = await createSkyline(env);
   engine.backdrop.add(skyline);
   for (const b of buildings.blocks.values()) streets.avoid(b.list);
+  const detail = new StreetDetail(env, terrain, streets, engine.quality.scatter);
+  land.add(detail.group);
 
   const temple = [1100, 75, 1, 14];
   land.addProps(Object.fromEntries([...new Set(durbar.items.map((i) => i.prop))].map((k) => [k, k === 'taleju' ? [1600, 110, 1, 32] : k === 'gaddi_front' ? [900, 70, 1, 24] : k === 'basantapur' ? [1500, 60, 1, 18] : temple])), durbar.items);
@@ -66,7 +69,7 @@ export async function createKathmanduLevel(engine) {
     addColliders: (w) => { world = w; land.addColliders(w, durbar.colliders); },
     /** Once per physics step: houses near the player become solid. */
     tick: (p) => { near = p; buildings.collide(world, p); },
-    update: (dt, camera) => { tiles.update(dt, near ?? camera.position); land.update(camera); pigeons.update(dt, camera, near); buildings.update(camera, engine.quality.viewScale); },
-    dispose: () => { engine.backdrop.remove(skyline); skyline.geometry.dispose(); skyline.material.uniforms.map.value.dispose(); skyline.material.dispose(); tiles.dispose(); buildings.dispose(); land.dispose(); },
+    update: (dt, camera) => { tiles.update(dt, near ?? camera.position); land.update(camera); pigeons.update(dt, camera, near); buildings.update(camera, engine.quality.viewScale); detail.update(near ?? camera.position); },
+    dispose: () => { engine.backdrop.remove(skyline); skyline.geometry.dispose(); skyline.material.uniforms.map.value.dispose(); skyline.material.dispose(); tiles.dispose(); buildings.dispose(); detail.dispose(); land.dispose(); },
   };
 }

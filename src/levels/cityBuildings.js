@@ -424,6 +424,7 @@ const FACADE = /* glsl */`
       if ( isBrick ) bump = mix( brickN.rg * 2.0 - 1.0, vec2( 0.0 ), soft );
       float level = floor( uv.y / 2.9 ), fy = uv.y - level * 2.9, len = vWall.z;
       float bays = max( 1.0, floor( len / ( isBrick ? 1.9 : 2.7 ) ) ), bw = len / bays, bay = floor( uv.x / bw ), fx = uv.x - ( bay + 0.5 ) * bw;
+      float plain = 1.0; // 0 in doors, windows and shops
       bool parapet = uv.y > vWall.w - ( vWall.w > 4.0 ? 0.95 : 0.25 );
       if ( bare ) {
         // Unfinished frame: concrete posts and slabs, filled in with brick.
@@ -441,6 +442,7 @@ const FACADE = /* glsl */`
         if ( shop ) {
           float w = bw * 0.5 - 0.17;
           if ( abs( fx ) < w && fy < 2.35 ) {
+            plain = 0.0;
             bool open = pick > 0.36;
             float depth = open ? 1.6 : 0.14;
             vec2 q = vec2( fx, fy ) + slide * depth;
@@ -468,6 +470,7 @@ const FACADE = /* glsl */`
           float frame = max( edge.x, edge.y );
           vec3 timber = isBrick ? vec3( 0.085, 0.045, 0.026 ) : mix( vec3( 0.13, 0.075, 0.04 ), vec3( 0.42, 0.41, 0.38 ), step( 0.6, seed ) );
           if ( frame < ( isBrick ? 0.17 : 0.07 ) && pick > 0.06 ) {
+            plain = 0.0;
             if ( frame > 0.0 ) {
               c = timber * ( 0.7 + 0.6 * hash1( floor( uv * 14.0 ) ) );
               bump = vec2( 0.0 );
@@ -491,6 +494,17 @@ const FACADE = /* glsl */`
               bump = vec2( 0.0 );
             }
           } else if ( ! isBrick && at.y < 0.0 && abs( at.x ) < size.x + 0.05 ) c *= 0.86; // streaks below the sill
+        }
+      }
+      if ( ! isBrick && ! bare && dist < 75.0 ) {
+        // Old paint: cement shows where it has come off, the edge of every floor slab, damp that rises from the street.
+        vec4 flake = texture2D( uNoise, uv * 0.33 + seed * 3.0 );
+        float off = smoothstep( 0.645, 0.70, flake.r * 0.6 + dirt.b * 0.25 + flake.a * 0.15 + 0.09 * smoothstep( 2.2, 0.0, uv.y ) ) * smoothstep( 75.0, 50.0, dist );
+        if ( plain > 0.5 ) {
+          c = mix( c, grey * 1.05, off * 0.7 );
+          float slab = smoothstep( 0.0, 0.03, fy ) * smoothstep( 0.20, 0.17, fy ) * step( 0.5, level );
+          c = mix( c, c * 1.12 + 0.02, slab * 0.7 ) * ( 1.0 - 0.38 * smoothstep( 0.09, 0.0, abs( fy - 2.86 ) ) * ( 1.0 - soft ) );
+          c = mix( c, c * vec3( 0.60, 0.62, 0.55 ), smoothstep( 1.5, 0.2, uv.y + flake.g * 1.6 ) * 0.6 );
         }
       }
       // Dust and splashed mud below, rain streaks above.

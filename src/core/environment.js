@@ -19,6 +19,7 @@ export class Environment {
    * @param {number} o.sunAzimuth   wanted sun direction, radians from +X towards +Z
    * @param {number} o.shadowLayers most shadow cascades; a street needs fewer than a wide valley
    * @param {number} o.shadowReach  share of the preset's shadow distance
+   * @param {number[]} o.shade      tint of the light in the shade
    * @param {number[]} o.ground     average ground albedo, used as bounce light
    */
   static async load(engine, o) {
@@ -56,6 +57,8 @@ export class Environment {
       uTerrainLight: { value: white },
       uTerrainRect: { value: new THREE.Vector4(0, 0, 1, 1) },
       uTime: { value: 0 },
+      // Colour of the shade: in a city the light from sunlit walls warms the blue of the sky.
+      uShade: { value: new THREE.Vector3(...(o.shade ?? [1, 1, 1])) },
       // Night, only in levels made with `lamps`: how dark it is, street lamps, and the player's headlight.
       uNight: { value: 0 }, uLamps: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uHead: { value: new THREE.Vector4() }, uHeadDir: { value: new THREE.Vector3(0, 0, 1) },
     };
@@ -159,7 +162,7 @@ export class Environment {
             vec2 terrainLight = ${backdrop ? 'vec2( 1.0 )' : 'sampleTerrainLight( vWorld )'};
             ${lights}`)
           .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-            reflectedLight.indirectDiffuse *= terrainLight.g;
+            reflectedLight.indirectDiffuse *= terrainLight.g * uShade;
             reflectedLight.indirectSpecular *= terrainLight.g;
             ${lamps ? 'if ( uNight > 0.02 ) reflectedLight.indirectDiffuse += diffuseColor.rgb * lampLight( vWorld, normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ) );' : ''}`);
         if (lamps) f = f.replace('void main() {', `${LAMP_PARS}\nvoid main() {`);
@@ -242,6 +245,7 @@ const HAZE_PARS = /* glsl */`
   uniform sampler2D uTerrainLight;
   uniform vec4 uTerrainRect;
   uniform float uTime;
+  uniform vec3 uShade;
   vec2 sampleTerrainLight( vec3 p ) {
     return texture2D( uTerrainLight, ( p.xz - uTerrainRect.xy ) * uTerrainRect.zw ).rg;
   }

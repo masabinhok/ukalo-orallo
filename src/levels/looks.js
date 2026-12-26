@@ -280,6 +280,11 @@ const CITY_ALBEDO = /* glsl */`
       Ground a = groundLayer( 1.0, p.xz * 0.29 );
       float patched = smoothstep( 0.58, 0.62, nMid.g );
       a.color = mix( vec3( 0.125, 0.12, 0.114 ), vec3( 0.075, 0.075, 0.077 ), patched ) * ( 0.45 + 5.5 * luma( a.color ) );
+      a.color *= 0.86 + 0.28 * nBig.r;
+      // Where the wheels run the surface is polished and darker, with a paler strip between them.
+      float lane = kerb + ( nMid.b - 0.5 ) * 0.5, tracks = exp( - pow( ( lane + 1.25 ) / 0.34, 2.0 ) ) + exp( - pow( ( lane + 2.75 ) / 0.34, 2.0 ) );
+      a.color *= 1.0 - 0.20 * tracks;
+      a.nr.b = mix( a.nr.b, 0.42, 0.5 * tracks );
       // Dust collects along the edge.
       a.color = mix( a.color, vec3( 0.29, 0.24, 0.175 ), 0.04 + 0.42 * smoothstep( -1.1, 0.3, kerb + ( nFine.a - 0.5 ) * 1.6 ) );
       a.nr.rg = mix( a.nr.rg, vec2( 0.5 ), 0.35 );

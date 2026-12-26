@@ -6,6 +6,7 @@ import { StreetNetwork } from './streets.js';
 import { CityTiles } from './tiles.js';
 import { hash2, resample } from './fields.js';
 import { smoothLine } from './line.js';
+import { createSkyline } from './skyline.js';
 import { LOOKS } from './looks.js';
 
 // The time trial: from New Road round Tundikhel, down to the Bagmati bridge and back north.
@@ -25,6 +26,8 @@ export async function createKathmanduLevel(engine) {
   const streets = StreetNetwork.unpack(lines), durbar = layoutDurbar(terrain);
   const buildings = await CityBuildings.create(env, LOOKS.city, houses, terrain, streets, engine.quality.ao !== 'full', durbar.old);
   land.add(buildings.group);
+  const skyline = await createSkyline(env);
+  engine.backdrop.add(skyline);
   for (const b of buildings.blocks.values()) streets.avoid(b.list);
 
   const temple = [1100, 75, 1, 14];
@@ -64,6 +67,6 @@ export async function createKathmanduLevel(engine) {
     /** Once per physics step: houses near the player become solid. */
     tick: (p) => { near = p; buildings.collide(world, p); },
     update: (dt, camera) => { tiles.update(dt, near ?? camera.position); land.update(camera); pigeons.update(dt, camera, near); buildings.update(camera, engine.quality.viewScale); },
-    dispose: () => { tiles.dispose(); buildings.dispose(); land.dispose(); },
+    dispose: () => { engine.backdrop.remove(skyline); skyline.geometry.dispose(); skyline.material.uniforms.map.value.dispose(); skyline.material.dispose(); tiles.dispose(); buildings.dispose(); land.dispose(); },
   };
 }

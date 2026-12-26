@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { RAPIER } from '../core/physics.js';
 import { loadLayers } from './terrain.js';
 import { hash2 } from './fields.js';
+import { drawSigns, SIGN_COLUMNS, SIGN_ROWS, SIGN_TALL } from './signs.js';
 
 const BLOCK = 200;
 export const FLOOR = 2.9;
 // What a surface is; the shader draws it. Houses use the first three, see scripts/levels/kathmandu.mjs.
-const BRICK = 0, CONCRETE = 2, TEMPLE = 3, ROOF = 4, TANK = 5, TILE = 6, GOLD = 7, STONE = 8, SLAB = 9;
+const BRICK = 0, PLASTER = 1, CONCRETE = 2, TEMPLE = 3, ROOF = 4, TANK = 5, TILE = 6, GOLD = 7, STONE = 8, SLAB = 9, CLOTH = 10;
+const OLD = [-1190, -560, 620]; // the old town keeps its brick and carved windows
 
 /** Collects flat faces: position, normal, wall coordinates (metres along, up, length, height) and kind, seed, front. */
 class Faces {
@@ -53,7 +55,9 @@ export function* decode(bytes, terrain, many = Infinity) {
     for (let i = 0; i < n; i++, o += 4) p.unshift([x + v.getInt16(o, true) / 20, z + v.getInt16(o + 2, true) / 20]);
     let y = Infinity, r = 0;
     for (const q of p) { y = Math.min(y, terrain.heightAt(...q)); r = Math.max(r, Math.hypot(q[0] - x, q[1] - z)); }
-    out.push({ p, floors, style, seed, x, z, y, r, top: y + floors * FLOOR });
+    // Away from the old town most houses are cement: painted in front, or still bare.
+    const old = Math.hypot(x - OLD[0], z - OLD[1]) < OLD[2], pick = hash2(seed, Math.round(x * 7), 19);
+    out.push({ p, floors, style: style !== BRICK || (old ? floors < 5 && pick < 0.72 : pick < 0.16) ? style : pick < 0.9 ? PLASTER : CONCRETE, seed, x, z, y, r, top: y + floors * FLOOR });
     if (out.length >= many) { yield out; out = []; }
   }
   yield out;
@@ -118,12 +122,12 @@ function temple(f, b) {
 export class CityBuildings {
   static async create(env, look, bytes, terrain, streets, plain, old) {
     const [all] = decode(bytes, terrain);
-    return new CityBuildings(env, await loadLayers(look.layers), old ? old(all) : all, terrain, streets, plain);
+    return new CityBuildings(env, { ...(await loadLayers(look.layers)), signs: await drawSigns() }, old ? old(all) : all, terrain, streets, plain);
   }
 
   /** `plain` leaves out the mirrored sky in the windows. */
   constructor(env, layers, buildings, terrain, streets, plain) {
-    Object.assign(this, { terrain, streets });
+    Object.assign(this, { terrain, streets, signs: layers.signs });
     this.material = env.patch(new THREE.MeshStandardMaterial(), { key: 'facade', matt: plain, extend: (shader) => facade(shader, layers) });
     this.group = new THREE.Group();
     this.blocks = new Map();
@@ -151,7 +155,7 @@ export class CityBuildings {
         const h = b.floors * FLOOR + (b.floors > 1 ? 0.9 : 0.2);
         b.p.forEach((a, i) => {
           const c = b.p[(i + 1) % b.p.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
-          f.quad([a[0], b.y - 1, a[1]], [c[0], b.y - 1, c[1]], [c[0], b.y + h, c[1]], [a[0], b.y + h, a[1]], [-(c[1] - a[1]) / len, 0, (c[0] - a[0]) / len], [len, h + 1, -1], [b.style, b.seed, b.white ? 3 : b.fronts[i] ? 1 : 0]);
+          f.quad([a[0], b.y - 1, a[1]], [c[0], b.y - 1, c[1]], [c[0], b.y + h, c[1]], [a[0], b.y + h, a[1]], [-(c[1] - a[1]) / len, 0, (c[0] - a[0]) / len], [len, h + 1, -1], [b.style === PLASTER && !b.fronts[i] && !b.bare && !b.white && hash2(b.seed, i, 41) < 0.34 ? CONCRETE : b.style, b.seed, b.white ? 3 : b.fronts[i] ? 1 : 0]);
         });
         if (b.eaves) tiled(f, b); else roofOf(f, b.p, b.top, [ROOF, b.seed, 0]);
       }
@@ -195,6 +199,29 @@ export class CityBuildings {
     }
   }
 
+  /** A sheet that is seen from both sides. */
+  #sheet(f, a, b, c, d, n, wall, info) { f.quad(a, b, c, d, n, wall, info); f.quad(b, a, d, c, n.map((v) => -v), wall, info); }
+
+  /** Strings of prayer flags across the street and from pole to pole: blue, white, red, green, yellow. */
+  #flags(f, block) {
+    const half = BLOCK / 2;
+    for (const { points, half: w, box } of this.streets.streets) {
+      if (w < 1.5 || w > 6 || box[0] > block.cx + half || box[2] < block.cx - half || box[1] > block.cz + half || box[3] < block.cz - half) continue;
+      for (let i = 3; i < points.length - 1; i += 4) {
+        const n = points[i], a = points[i - 1], r = hash2(Math.round(n.x * 3), Math.round(n.z * 3), 23);
+        if (r > 0.4 || Math.abs(n.x - block.cx) > half || Math.abs(n.z - block.cz) > half) continue;
+        const l = Math.hypot(n.x - a.x, n.z - a.z) || 1, sx = -(n.z - a.z) / l, sz = (n.x - a.x) / l, reach = w + 2.2, skew = (r - 0.2) * 22, y = this.terrain.heightAt(n.x, n.z), high = 6.4 + r * 5;
+        const at = (t) => { const u = (t - 0.5) * 2; return [n.x + sx * reach * u + (sz * -skew * u) / 2, y + high - 1.1 * (1 - u * u), n.z + sz * reach * u + (sx * skew * u) / 2]; };
+        const long = Math.hypot(reach * 2, skew), many = Math.min(40, Math.round(long / 0.42));
+        for (let q = 0; q < 6; q++) this.#cable(f, at(q / 6), at((q + 1) / 6), 0.008);
+        for (let k = 0; k < many; k++) {
+          const p = at((k + 0.08) / many), q = at((k + 0.9) / many), d = 0.36, blow = (hash2(k, Math.round(n.x), 3) - 0.35) * 0.3, dx = (q[0] - p[0]) / 0.36, dz = (q[2] - p[2]) / 0.36;
+          this.#sheet(f, [p[0] - dz * blow, p[1] - d, p[2] + dx * blow], [q[0] - dz * blow, q[1] - d, q[2] + dx * blow], q, p, [-dz * 0.9, 0.3, dx * 0.9], [0.36, d], [CLOTH, k % 5, 1]);
+        }
+      }
+    }
+  }
+
   /** Two crossed strips: a cable is seen from every side. */
   #cable(f, a, b, r) {
     const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, sx = (-(b[2] - a[2]) / l) * r, sz = ((b[0] - a[0]) / l) * r, info = [TANK, 0, 0], w = [l, r];
@@ -211,6 +238,8 @@ export class CityBuildings {
     let count = 0;
     this.#poles(f, block);
     yield;
+    this.#flags(f, block);
+    yield;
     for (const b of block.list) {
       if (++count % 8 === 0) yield;
       if (b.style === TEMPLE) continue;
@@ -223,13 +252,42 @@ export class CityBuildings {
         for (let k = b.style === BRICK ? b.floors : 1; k <= b.floors; k += Math.max(1, b.floors - 1)) at(len / 2, deep / 2, b.y + k * FLOOR - 0.16, len, 0.16, deep, info);
         // Balconies with a solid rail.
         if (b.style !== BRICK && len > 5 && r(2) > 0.55) for (let k = 1; k < b.floors; k++) { at(len * 0.5, 0.5, b.y + k * FLOOR, len * 0.5, 0.12, 1, [SLAB, b.seed, 0]); at(len * 0.5, 0.96, b.y + k * FLOOR + 0.1, len * 0.5, 0.8, 0.08, [SLAB, b.seed, 1]); }
+        // A concrete shade over every window of the street front, and a rail of flower pots here and there.
+        if (b.style !== BRICK && len > 2.4) {
+          const bays = Math.max(1, Math.floor(len / 2.7)), bw = len / bays;
+          for (let k = 1; k < Math.min(b.floors, 6); k++) for (let q = 0; q < bays; q++) at((q + 0.5) * bw, 0.21, b.y + k * FLOOR + 2.36, Math.min(1.9, bw * 0.86), 0.07, 0.42, [SLAB, b.seed, r(8) > 0.5 ? 1 : 0]);
+        }
+        // Tin or canvas awnings over the shops.
+        for (let u = 1.7; u < len - 1.2; u += 3.1) {
+          const s = hash2(b.seed + i * 3, Math.round(u * 9 + b.x), 6), W = 1.42;
+          if (s > 0.46) continue;
+          const y0 = b.y + 2.42, out = 1.05 + s, p = (q, o, y) => [a[0] + dx * (u + q) + nx * o, y, a[1] + dz * (u + q) + nz * o];
+          this.#sheet(f, p(-W, out, y0 - 0.42), p(W, out, y0 - 0.42), p(W, 0.02, y0), p(-W, 0.02, y0), [nx * 0.4, 0.9, nz * 0.4], [W * 2, 1.2], [CLOTH, Math.floor(s * 550), 0]);
+          this.#sheet(f, p(-W, out, y0 - 0.62), p(W, out, y0 - 0.62), p(W, out, y0 - 0.42), p(-W, out, y0 - 0.42), [nx, 0, nz], [W * 2, 0.2], [CLOTH, Math.floor(s * 550), 0]);
+        }
+        // Washing on the upper floors.
+        if (len > 5 && b.floors > 2 && r(9 + i) > 0.6) {
+          const k = 1 + Math.floor(r(10) * (b.floors - 1)), y0 = b.y + k * FLOOR + 1.9;
+          for (let q = 0; q < 6; q++) { const u = len * 0.25 + q * 0.46, h = 0.45 + hash2(b.seed, q, 9) * 0.5, p = (e, y) => [a[0] + dx * (u + e) + nx * 0.75, y, a[1] + dz * (u + e) + nz * 0.75]; this.#sheet(f, p(0, y0 - h), p(0.38, y0 - h), p(0.38, y0), p(0, y0), [nx, 0.1, nz], [0.38, h], [CLOTH, Math.floor(hash2(b.seed, q, 4) * 255), 0]); }
+        }
         // Shop signs, flat above the shutters or sticking out.
         for (let u = 1.6; u < len - 1; u += 3.1) {
           const s = hash2(b.seed + i, Math.round(u * 7 + b.z), 5);
-          if (s > 0.42) at(u, 0.12, b.y + 2.42, 2.3 + s * 0.5, 0.62, 0.1, [SLAB, Math.floor(s * 255), 2]);
-          if (s < 0.24 && b.floors > 1) at(u, 0.62, b.y + 3.3 + s * 6, 0.09, 1.5, 0.95, [SLAB, Math.floor(s * 990), 2]);
+          if (s > 0.3) at(u, 0.12, b.y + 2.45, 2.7, 0.68, 0.1, [SLAB, Math.floor(s * 255), 2]);
+          if (s < 0.24 && b.floors > 1) at(u, 0.62, b.y + 3.3 + s * 6, 0.09, 1.5, 0.95, [SLAB, Math.floor(s * 990), 3]);
         }
       });
+      // Posts with bent steel wait on the roof for the next floor.
+      if (b.style !== BRICK && !b.eaves && !b.bare && r(11) > 0.42) for (const q of b.p) {
+        const k = 0.35 / (Math.hypot(b.x - q[0], b.z - q[1]) || 1), x = q[0] + (b.x - q[0]) * k, z = q[1] + (b.z - q[1]) * k, y = b.top + (b.floors > 1 ? 0.7 : 0);
+        f.box(x, y, z, 0.28, 1.0, 0.28, 0, [SLAB, b.seed, 0]);
+        for (const [e, g] of [[-0.08, -0.08], [0.08, 0.08]]) f.box(x + e, y + 1.0, z + g, 0.025, 0.75, 0.025, 0, [TANK, 1, 0]);
+      }
+      // A bamboo pole with flags.
+      if (b.floors > 2 && !b.bare && r(12) > 0.8) {
+        const x = b.p[0][0] + (b.x - b.p[0][0]) * 0.25, z = b.p[0][1] + (b.z - b.p[0][1]) * 0.25; f.box(x, b.top, z, 0.06, 4.4, 0.06, 0, [TANK, 1, 0]);
+        for (let q = 0; q < 5; q++) this.#sheet(f, [x, b.top + 2.0 + q * 0.45, z], [x + 0.42, b.top + 1.94 + q * 0.45, z + 0.12], [x + 0.42, b.top + 2.34 + q * 0.45, z + 0.12], [x, b.top + 2.4 + q * 0.45, z], [0.2, 0, 1], [0.42, 0.4], [CLOTH, 4 - q, 1]);
+      }
       if (b.r > 3.4 && !b.eaves && !b.bare) {
         const yaw = r(3) * 3, ox = b.x + (r(4) - 0.5) * b.r * 0.5, oz = b.z + (r(5) - 0.5) * b.r * 0.5;
         if (r(6) > 0.35) f.box(ox, b.top, oz, 2.6, 2.3, 3.2, yaw, [b.style === BRICK ? BRICK : CONCRETE, b.seed, 0]);
@@ -286,12 +344,12 @@ export class CityBuildings {
 
   dispose() {
     for (const b of this.blocks.values()) { b.mesh.geometry.dispose(); b.detail?.geometry.dispose(); }
-    this.material.dispose();
+    this.material.dispose(); this.signs.dispose();
   }
 }
 
 function facade(shader, layers) {
-  Object.assign(shader.uniforms, { uLayers: { value: layers.color }, uLayersNR: { value: layers.nr }, uNoise: { value: layers.noise } });
+  Object.assign(shader.uniforms, { uLayers: { value: layers.color }, uLayersNR: { value: layers.nr }, uNoise: { value: layers.noise }, uSigns: { value: layers.signs } });
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>
       attribute vec4 aWall; attribute vec3 aInfo; varying vec4 vWall; flat varying vec3 vInfo; varying vec3 vFaceN;`)
@@ -306,18 +364,20 @@ function facade(shader, layers) {
 }
 
 const FACADE_PARS = /* glsl */`
-  uniform highp sampler2DArray uLayers; uniform highp sampler2DArray uLayersNR; uniform sampler2D uNoise;
+  uniform sampler2D uSigns; uniform highp sampler2DArray uLayers; uniform highp sampler2DArray uLayersNR; uniform sampler2D uNoise;
   varying vec4 vWall; flat varying vec3 vInfo; varying vec3 vFaceN;
   float hash1( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
   float lum( vec3 c ) { return dot( c, vec3( 0.3, 0.59, 0.11 ) ); }
   vec3 housePaint( float s ) {
     // Washed-out pinks, creams, greens and blues, as painted all over the city.
-    if ( s < 0.22 ) return vec3( 0.62, 0.53, 0.40 );
-    if ( s < 0.36 ) return vec3( 0.60, 0.38, 0.30 );
-    if ( s < 0.50 ) return vec3( 0.66, 0.62, 0.54 );
-    if ( s < 0.60 ) return vec3( 0.36, 0.47, 0.42 );
-    if ( s < 0.70 ) return vec3( 0.38, 0.47, 0.56 );
-    if ( s < 0.84 ) return vec3( 0.66, 0.50, 0.24 );
+    if ( s < 0.16 ) return vec3( 0.70, 0.56, 0.36 );
+    if ( s < 0.29 ) return vec3( 0.68, 0.34, 0.25 );
+    if ( s < 0.40 ) return vec3( 0.70, 0.66, 0.57 );
+    if ( s < 0.51 ) return vec3( 0.30, 0.52, 0.42 );
+    if ( s < 0.61 ) return vec3( 0.30, 0.48, 0.64 );
+    if ( s < 0.76 ) return vec3( 0.74, 0.50, 0.14 );
+    if ( s < 0.84 ) return vec3( 0.62, 0.42, 0.50 );
+    if ( s < 0.91 ) return vec3( 0.50, 0.17, 0.11 );
     return vec3( 0.52, 0.47, 0.42 );
   }
   vec3 vivid( float s ) {
@@ -347,7 +407,7 @@ const FACADE = /* glsl */`
         brickC = mix( textureGrad( uLayers, vec3( uv * 0.95, 6.0 ), dx * 0.95, dy * 0.95 ).rgb, brickC, soft );
         if ( dist < 70.0 ) brickN = textureGrad( uLayersNR, vec3( uv * 0.95, 6.0 ), dx * 0.95, dy * 0.95 ).rgb;
       } 
-      if ( ( kind > 0.5 && kind < 2.5 ) || kind > 8.5 ) {
+      if ( ( kind > 0.5 && kind < 2.5 ) || ( kind > 8.5 && kind < 9.5 ) ) {
         plasterC = mix( textureGrad( uLayers, vec3( uv * 0.31 + seed, 7.0 ), dx * 0.31, dy * 0.31 ).rgb, plasterC, soft );
         if ( dist < 70.0 ) plasterN = textureGrad( uLayersNR, vec3( uv * 0.31 + seed, 7.0 ), dx * 0.31, dy * 0.31 ).rgb;
       }
@@ -381,7 +441,7 @@ const FACADE = /* glsl */`
         if ( shop ) {
           float w = bw * 0.5 - 0.17;
           if ( abs( fx ) < w && fy < 2.35 ) {
-            bool open = pick > 0.62;
+            bool open = pick > 0.36;
             float depth = open ? 1.6 : 0.14;
             vec2 q = vec2( fx, fy ) + slide * depth;
             bool back = abs( q.x ) < w && q.y < 2.35 && q.y > 0.0;
@@ -457,6 +517,12 @@ const FACADE = /* glsl */`
       c = vec3( 0.27, 0.115, 0.07 ) * ( 0.55 + 0.6 * mix( row, 0.5, soft ) ) * ( 0.75 + 0.5 * hash1( floor( vec2( uv.x * 4.0, uv.y * 4.5 ) ) ) ) * ( 0.8 + 0.4 * smoothstep( 0.0, 0.12, tile ) );
       c = mix( c, vec3( 0.12, 0.13, 0.06 ), smoothstep( 0.55, 0.75, dirt.g ) * 0.5 );
       bump = vec2( 0.0 );
+    } else if ( kind > 9.5 ) {
+      // Cloth and painted tin: prayer flags, awnings, washing.
+      float n = floor( vInfo.y + 0.5 );
+      if ( special > 0.5 ) c = n < 0.5 ? vec3( 0.03, 0.13, 0.52 ) : n < 1.5 ? vec3( 0.78 ) : n < 2.5 ? vec3( 0.62, 0.03, 0.03 ) : n < 3.5 ? vec3( 0.03, 0.34, 0.10 ) : vec3( 0.85, 0.52, 0.03 );
+      else c = mix( vivid( fract( seed * 7.0 ) ), vec3( 0.5 ), 0.12 ) * ( 0.75 + 0.3 * mix( step( 0.5, fract( uv.x * 5.0 ) ), 0.5, soft ) );
+      c *= 0.75 + 0.4 * dirt.r; bump = vec2( 0.0 ); faceRough = 0.85;
     } else if ( kind < 7.5 ) { c = vec3( 0.83, 0.55, 0.17 ); faceRough = 0.3; faceMetal = 0.9; bump = vec2( 0.0 ); }
     else if ( kind < 8.5 ) { c = texture( uLayers, vec3( uv * 0.4, 8.0 ) ).rgb * vec3( 0.85, 0.72, 0.64 ); }
     else {
@@ -464,11 +530,14 @@ const FACADE = /* glsl */`
       c = special > 0.5 ? paint * rough * ( 0.7 + 0.5 * dirt.r ) : grey * ( 0.75 + 0.5 * dirt.r );
       if ( special > 1.5 ) {
         // Painted sign: a plain field, a border and marks that only suggest writing.
-        vec3 field = vivid( seed ), ink = lum( field ) > 0.25 ? vec3( 0.12, 0.03, 0.03 ) : vec3( 0.72, 0.68, 0.55 );
-        vec2 s = uv / max( vWall.zw, vec2( 0.01 ) );
-        float letter = step( 0.35, hash1( floor( vec2( uv.x * 9.0, 1.0 ) ) + seed * 40.0 ) ) * step( 0.42, hash1( floor( uv * vec2( 27.0, 15.0 ) ) ) + 0.25 );
-        float inner = step( 0.1, s.x ) * step( s.x, 0.9 ) * step( 0.3, s.y ) * step( s.y, 0.72 );
-        c = mix( field, ink, letter * inner * ( 1.0 - soft * 0.5 ) ) * ( 0.7 + 0.5 * dirt.r );
+        vec2 s = clamp( uv / max( vWall.zw, vec2( 0.01 ) ), 0.004, 0.996 ); s.y = 1.0 - s.y;
+        bool tall = special > 2.5, face = vWall.z > 0.5;
+        float n = floor( vInfo.y + 0.5 );
+        vec2 cell = tall ? vec2( mod( n, ${SIGN_TALL}.0 ), 0.0 ) : vec2( mod( n, ${SIGN_COLUMNS}.0 ), mod( floor( n / ${SIGN_COLUMNS}.0 ), ${SIGN_ROWS}.0 ) );
+        if ( ! face ) s = vec2( 0.01 );
+        vec2 at = tall ? vec2( ( cell.x + s.x ) / ${SIGN_TALL}.0, 0.75 + s.y * 0.25 ) : vec2( ( cell.x + s.x ) / ${SIGN_COLUMNS}.0, ( cell.y + s.y ) / ${SIGN_ROWS}.0 * 0.75 );
+        vec2 scale = tall ? vec2( 1.0 / ${SIGN_TALL}.0, 0.25 ) : vec2( 1.0 / ${SIGN_COLUMNS}.0, 0.75 / ${SIGN_ROWS}.0 );
+        c = textureGrad( uSigns, at, dx / max( vWall.zw, vec2( 0.01 ) ) * scale * vec2( 1.0, -1.0 ), dy / max( vWall.zw, vec2( 0.01 ) ) * scale * vec2( 1.0, -1.0 ) ).rgb * ( 0.62 + 0.45 * dirt.r );
         faceRough = 0.6; bump = vec2( 0.0 );
         if ( hash1( vec2( seed, 7.0 ) ) > 0.45 ) faceGlow = c * 1.1;
       }

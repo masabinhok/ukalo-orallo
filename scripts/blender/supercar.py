@@ -18,7 +18,7 @@ R, FRONT, REAR, HALF = 0.345, 1.325, -1.325, 0.82
 
 def mats():
     c._materials.clear()
-    return {'paint': material('Paint', (0.62, 0.17, 0.004), 0.22, coat=1.0), 'glass': material('Glass', (0.006, 0.008, 0.01), 0.03), 'dark': material('Carbon', (0.014, 0.014, 0.015), 0.36),
+    return {'paint': material('Paint', (0.62, 0.17, 0.004), 0.3, coat=1.0), 'glass': material('Glass', (0.006, 0.008, 0.01), 0.03), 'dark': material('Carbon', (0.014, 0.014, 0.015), 0.36),
             'black': material('Black', (0.006, 0.006, 0.007), 0.6), 'gap': material('Gap', (0.002, 0.002, 0.002), 0.9), 'rubber': material('Rubber', (0.016, 0.0155, 0.015), 0.88),
             'rim': material('Rim', (0.09, 0.092, 0.096), 0.28, 0.9), 'disc': material('Disc', (0.36, 0.36, 0.36), 0.34, 1.0), 'caliper': material('Caliper', (0.7, 0.3, 0.0), 0.35),
             'lamp': material('HeadLamp', (0.9, 0.92, 0.95), 0.1), 'tail': material('TailLamp', (0.55, 0.008, 0.008), 0.2), 'steel': material('Steel', (0.55, 0.54, 0.52), 0.22, 1.0),

@@ -144,7 +144,7 @@ class Shell:
             me.flip_normals()
         return ob
 
-    def line(self, points, mat, width=0.005, lift=0.0012, sides=(1, -1), per=10):
+    def line(self, points, mat, width=0.006, lift=0.0035, sides=(1, -1), per=10):
         """A gap between two panels: a thin dark ribbon along (z, t) points."""
         path = c.smooth_path(points, per)
         out = []

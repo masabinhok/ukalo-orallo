@@ -43,7 +43,7 @@ export const VEHICLES = {
     maxLean: 0.98, gears: [27, 39, 50, 61, 71, 82], idleHz: 20, revHz: 72, tone: 1.35,
   },
   supercar: {
-    label: 'Supercar', model: 'supercar', spec: '4.0 l V8 · 300 km/h', cabin: true, paint: [0.62, 0.17, 0.004],
+    label: 'Supercar', model: 'supercar', spec: '4.0 l V8 · 300 km/h', cabin: true, paint: [0.46, 0.085, 0.002],
     blurb: 'Low, wide and brutally quick. Made for the valley roads, not for ruts.',
     wheelBase: 2.65, track: 1.64, wheelRadius: 0.345, halfWidth: 0.98, length: 4.5, height: 1.16, mass: 1300,
     suspension: { rest: 0.13, stiffness: 130, damping: 17 }, sway: 0.45,

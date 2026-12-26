@@ -7,6 +7,7 @@ import { VEHICLES } from './vehicle/tuning.js';
 import { QUALITY, suggestQuality } from './core/quality.js';
 import { Shell } from './ui/shell.js';
 import { WorldMap } from './ui/worldMap.js';
+import { TouchControls, fillScreen } from './ui/touch.js';
 import './ui/style.css';
 
 // `?play` skips the menus; the automated checks use it together with `?autopilot`.
@@ -46,6 +47,7 @@ const shell = new Shell(ui, settings, {
   reload: () => location.reload(),
   async start(mode) {
     if (busy) return;
+    fillScreen();
     if (mode !== 'open') { shell.hide(); game.start(mode); return; }
     busy = true;
     try {
@@ -61,7 +63,7 @@ const shell = new Shell(ui, settings, {
       await game.start('open');
     } catch (e) { fail(e); } finally { busy = false; }
   },
-  resume: () => game.setState('riding'),
+  resume: () => { fillScreen(); game.setState('riding'); },
   restart: () => { shell.hide(); game.start(game.mode); },
   async quit() {
     if (busy) return;
@@ -112,6 +114,8 @@ try {
   await new Promise((r) => setTimeout(r, 30));
   game = new Game(document.querySelector('#view'), ui, settings);
   game.hud.keyOf = (action) => keyName(settings.keys[action]);
+  const touch = new TouchControls(ui, game);
+  ui.insertAdjacentHTML('beforeend', '<div class="turn" role="status"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 15h36v20H6zM37 25h.1M17 8a16 16 0 0 1 14 0M31 8l-1-5M31 8l-5 1"/></svg>Turn your phone sideways</div>');
   window.__game = game;
   window.__audio = audio;
   await game.loadLevel(settings.level);
@@ -144,6 +148,7 @@ try {
     audio.update(dt, game.vehicle, game.vehicleId, near);
     audio.horn(game.riding && game.honking && game.state === 'riding', game.vehicleId);
     map.update(dt);
+    touch.update();
     if (game.level.birds && game.riding) audio.birds(dt, Math.abs(game.vehicle.speed));
     if (game.open && game.riding) audio.city(dt, game.open.day.dark, game.open.crowd.list.length); else if (audio.hum) audio.quietCity();
     const c = game.race?.state === 'countdown' && game.riding ? Math.ceil(game.race.countdown) : game.riding ? Math.max(0, Math.ceil(game.open?.story.race?.count ?? 0)) : 0;

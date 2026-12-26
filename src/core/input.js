@@ -23,7 +23,7 @@ const MENU_ACTIONS = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 0: 'press'
 
 const NEUTRAL = { throttle: 0, brake: 0, steer: 0, drift: false, run: false, horn: false, fire: false, aim: false, lookX: 0, lookY: 0, walk: 0 };
 
-/** Keyboard and gamepad. `script` can replace both, for the autopilot and tests. */
+/** Keyboard, gamepad and touch. `script` can replace both, for the autopilot and tests. */
 export class Input {
   constructor(settings) {
     this.settings = settings;
@@ -66,7 +66,7 @@ export class Input {
   }
 
   /** Needs a click or key press; browsers refuse otherwise, and the next click tries again. */
-  capture() { if (this.captures && !this.script) document.querySelector('canvas').requestPointerLock?.()?.catch?.(() => {}); }
+  capture() { if (this.captures && !this.script && !this.touch) document.querySelector('canvas').requestPointerLock?.()?.catch?.(() => {}); }
   release() { if (document.pointerLockElement) document.exitPointerLock(); }
 
   #action(code) {
@@ -82,6 +82,8 @@ export class Input {
   }
 
   onAction(fn) { this.listeners.add(fn); }
+  /** An action from a button on the screen. */
+  press(name) { this.#emit(name); }
   #emit(name) { for (const fn of this.listeners) fn(name); }
 
   poll() {
@@ -98,6 +100,7 @@ export class Input {
     s.drift = held.has('drift');
     s.run = held.has('run');
     s.horn = held.has('horn');
+    this.touch?.read(s);
     const pad = navigator.getGamepads?.().find((p) => p?.mapping === 'standard');
     s.pad = !!pad && (pad.axes.some((a) => Math.abs(a) > 0.2) || pad.buttons.some((b) => b.pressed) || (s.pad && !this.down.size));
     if (pad) {

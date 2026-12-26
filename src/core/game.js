@@ -185,7 +185,7 @@ export class Game {
     this.input.enabled = true;
     this.state = 'riding';
     this.emit('state', this.state);
-    if (!this.settings.knowsMap && mode !== 'trial') this.hud.toast(`${this.hud.keyOf('map')}  Map      ${this.hud.keyOf('horn')}  Horn`, 6);
+    if (!this.settings.knowsMap && mode !== 'trial' && !this.input.touch) this.hud.toast(`${this.hud.keyOf('map')}  Map      ${this.hud.keyOf('horn')}  Horn`, 6);
   }
 
   setState(state) {

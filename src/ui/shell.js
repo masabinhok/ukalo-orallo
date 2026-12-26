@@ -7,7 +7,7 @@ import { routeProfile, profilePath, nearestIndex } from './route.js';
 const PLACES = { kathmandu: 'Kathmandu', mustang: 'Upper Mustang', 'bp-highway': 'BP Highway', nagarkot: 'Nagarkot', 'thorong-la': 'Thorong La', practice: 'Practice' };
 const MODES = { free: 'Free ride', trial: 'Time trial' };
 const TABS = { graphics: 'Graphics', sound: 'Sound', riding: 'Riding', keys: 'Keys' };
-const QUALITIES = { low: ['Low', 'Runs well on laptops without a graphics card'], medium: ['Medium', 'Adds soft contact shadows and glow'], high: ['High', 'Sharper, with longer shadows and more plants and stones'] };
+const QUALITIES = { phone: ['Phone', 'The lightest, for phones and tablets'], low: ['Low', 'Runs well on laptops without a graphics card'], medium: ['Medium', 'Adds soft contact shadows and glow'], high: ['High', 'Sharper, with longer shadows and more plants and stones'] };
 const PAD = [['Accelerate and brake', 'Right and left trigger'], ['Steer', 'Left stick'], ['Slide', 'A'], ['Back to the road', 'X'], ['Camera', 'Y'], ['Pause', 'Start'], ['On foot: walk and look', 'Left and right stick'], ['Run', 'Left shoulder'], ['Aim and shoot', 'Left and right trigger'], ['Get on or off, talk, enter', 'B'], ['Next weapon', 'Right shoulder'], ['Horn', 'Left stick button'], ['Map', 'Back'], ['Reload', 'X']];
 
 const esc = (s) => String(s).replace(/[&<"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '"': '&quot;' }[c]));

@@ -240,3 +240,75 @@ legend { padding: 0; margin-bottom: .375rem; color: var(--mist); }
 .atlas button span { margin-left: .6rem; color: var(--mist); font-weight: 500; }
 .atlas p { position: absolute; right: 0; bottom: 0; margin: 0; padding: 2.5rem 2rem 1.25rem 6rem; background: radial-gradient(ellipse at 100% 100%, rgb(12 22 42 / .95) 35%, rgb(12 22 42 / 0) 72%); pointer-events: none; }
 @media (max-width: 48rem), (max-height: 40rem) { .atlas nav { width: 11rem; padding: 1rem; } .atlas button { font-size: 1.25rem; } .atlas p { display: none; } }
+
+/* --- Touch ------------------------------------------------------------------ */
+.touch { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; --in-l: max(1rem, env(safe-area-inset-left)); --in-r: max(1rem, env(safe-area-inset-right)); --in-b: max(1rem, env(safe-area-inset-bottom)); }
+.touch button { position: absolute; padding: 0; background: none; border: 0; color: var(--snow); font: 600 1.125rem/1 Khand, sans-serif; text-shadow: var(--shade); touch-action: none; -webkit-tap-highlight-color: transparent; }
+.touch-set { display: contents; }
+.touch.walking .riding, .touch:not(.walking) .touch-set.walking { display: none; }
+.touch-set button { width: var(--d, 3.5rem); height: var(--d, 3.5rem); right: calc(var(--in-r) + var(--r)); bottom: calc(var(--in-b) + var(--b)); border: 2px solid rgb(246 248 251 / .7); border-radius: 50%; background: rgb(12 22 42 / .28); }
+.touch .held, .touch .on { background: var(--snow); color: var(--night); text-shadow: none; }
+[data-t=gas] { --d: 6.25rem; --r: 0rem; --b: 0rem; font-size: 1.625rem !important; }
+[data-t=brake] { --d: 5rem; --r: 7.25rem; --b: 0rem; font-size: 1.375rem !important; }
+[data-t=slide] { --r: 7.75rem; --b: 5.75rem; }
+[data-t=horn] { --r: 3.25rem; --b: 7rem; }
+[data-t=view] { --r: 0rem; --b: 10.25rem; }
+[data-t=road] { --r: 4.25rem; --b: 11.25rem; }
+[data-t=fire] { --d: 6.25rem; --r: 0rem; --b: 0rem; font-size: 1.625rem !important; }
+[data-t=aim] { --d: 4.25rem; --r: 7.25rem; --b: 0rem; }
+[data-t=jump] { --d: 4.25rem; --r: 5.75rem; --b: 5.25rem; }
+[data-t=duck] { --r: 1rem; --b: 7.25rem; }
+[data-t=swap] { --r: 12.25rem; --b: 0rem; }
+[data-t=load] { --r: 10.75rem; --b: 5rem; }
+.touch:not(.armed) [data-t=load], .touch:not(.armed) [data-t=aim] { display: none; }
+.touch-stick { position: absolute; left: var(--x, calc(var(--in-l) + 5rem)); top: var(--y, calc(100% - var(--in-b) - 3.5rem)); width: 0; height: 0; opacity: .6; --dx: 0px; --dy: 0px; }
+.touch-stick.held { opacity: 1; }
+.touch-stick::before { content: ''; position: absolute; left: -58px; top: -1px; width: 116px; height: 2px; background: var(--snow); box-shadow: 0 0 4px rgb(8 14 28 / .8); }
+.touch.walking .touch-stick::before { top: -58px; height: 116px; background: none; box-shadow: none; border: 2px solid rgb(246 248 251 / .7); border-radius: 50%; }
+.touch.walking .touch-stick.run::before { border: 5px solid var(--snow); }
+.touch-stick i { position: absolute; width: 2.75rem; height: 2.75rem; margin: -1.375rem; border-radius: 50%; background: var(--snow); box-shadow: 0 0 6px rgb(8 14 28 / .6); transform: translate(var(--dx), var(--dy)); }
+.touch .touch-use { left: 50%; bottom: calc(var(--in-b) + 3.25rem); translate: -50%; max-width: 38vw; padding: .75rem 1.25rem .625rem; background: var(--poplar); color: var(--night); text-shadow: none; font-size: 1.25rem; font-weight: 700; }
+.touch .touch-map { left: var(--in-l); top: .5rem; width: 104px; height: 104px; border-radius: 50%; }
+.touch .touch-map.held { background: none; }
+.touch .touch-pause { right: calc(var(--in-r) - .25rem); top: .5rem; width: 3rem; height: 3rem; display: flex; gap: .4rem; align-items: center; justify-content: center; }
+.touch-pause i { width: .375rem; height: 1.375rem; background: currentColor; box-shadow: 0 0 4px rgb(8 14 28 / .8); }
+
+.by-touch .hud { --in-l: max(1rem, env(safe-area-inset-left)); --in-r: max(1rem, env(safe-area-inset-right)); }
+.by-touch .hud .hud-hint { display: none; }
+.by-touch .hud .hud-map { left: var(--in-l); top: .5rem; bottom: auto; width: 104px; height: 104px; }
+.by-touch .hud .hud-life { left: var(--in-l); top: 7.25rem; bottom: auto; width: 104px; }
+.by-touch .hud .hud-task, .by-touch .hud .hud-race { left: calc(var(--in-l) + 7.5rem); top: .75rem; max-width: 30vw; }
+.by-touch .hud .hud-task b { font-size: 1.25rem; }
+.by-touch .hud .hud-task span { font-size: 1.75rem; }
+.by-touch .hud .hud-purse { right: calc(var(--in-r) + 3.25rem); top: .75rem; }
+.by-touch .hud .hud-purse b { font-size: 1.75rem; }
+.by-touch .hud .hud-purse span { font-size: 1.125rem; }
+.by-touch .hud .hud-arms { display: none; }
+.by-touch .hud.open.walking .hud-arms { display: grid; right: calc(var(--in-r) + 3.25rem); top: 3rem; bottom: auto; }
+.by-touch .hud .hud-arms b { font-size: 1.5rem; }
+.by-touch .hud .hud-arms span { font-size: 1rem; }
+.by-touch .hud .hud-speed { left: 50%; right: auto; bottom: max(.5rem, env(safe-area-inset-bottom)); translate: -50%; width: 8rem; text-align: center; }
+.by-touch .hud .hud-speed b { font-size: 2.75rem; }
+.by-touch .hud .hud-speed span { font-size: 1rem; }
+.by-touch .hud .hud-speed em { display: none; }
+.by-touch .hud .hud-revs { margin: .25rem 0 0; }
+.by-touch .hud .hud-revs i { transform-origin: left; }
+.by-touch .hud.open .hud-say { bottom: auto; top: 26%; width: 46vw; font-size: 1.125rem; }
+.by-touch .hud .hud-banner b { font-size: 3rem; }
+.by-touch .hud .hud-banner span { font-size: 1.375rem; }
+.by-touch .hud .hud-fade { font-size: 2.5rem; }
+.turn { display: none; }
+@media (orientation: portrait) {
+  .by-touch .touch:not([hidden]) ~ .turn { display: grid; place-content: center; gap: 1rem; justify-items: center; position: fixed; inset: 0; background: var(--night); font: 600 1.75rem/1.2 Khand, sans-serif; text-align: center; }
+  .turn svg { width: 5rem; fill: none; stroke: var(--poplar); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+}
+
+/* A phone held sideways: the choices fit without scrolling and the start is under the right thumb. */
+@media (max-height: 30rem) {
+  .shell[data-screen=setup] :is(.stats, .blurb) { display: none; }
+  .shell[data-screen=setup] .go { position: fixed; right: max(1.25rem, env(safe-area-inset-right)); bottom: 1.25rem; }
+  .side, .side.wide, .title h1, .menu, .atlas nav { padding-left: max(1.25rem, env(safe-area-inset-left)); }
+  .title .menu, .title h1 { margin-left: 0; }
+  .title .route figcaption { display: none; }
+  .credits { font-size: .6875rem; padding-block: .25rem .5rem; }
+}

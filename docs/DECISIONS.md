@@ -68,3 +68,6 @@
 - 2026-12-26 — The whole of Durbar Square is a quiet zone, not only the ground next to each temple; jobs and police avoid it.
 - 2026-12-26 — The walker finds ledges itself, because the physics library's step function never lifted it onto stairs.
 - 2026-12-26 — The police check no longer asks for a speed: it depends on the street the jeep starts in, and failed as often before the square was built.
+- 2026-12-26 — Kathmandu grows by a ring of 1 km parts to 6 x 6 km. The street network of the whole map is loaded at once (0.2 MB), so that routes and the map work everywhere.
+- 2026-12-26 — Parts of the city stay in memory once loaded: all of them together are small, and coming back never waits.
+- 2026-12-26 — Until a part has loaded, its ground is a rough 16 m grid; it is fetched 1300 m ahead, further than houses are drawn.

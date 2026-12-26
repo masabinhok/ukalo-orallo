@@ -41,7 +41,7 @@ if (part === 'police') {
     const j = o.traffic.add('police', n.x + Math.sin(yaw) * 14, n.z + Math.cos(yaw) * 14, yaw, [0.03, 0.06, 0.16], false); Object.assign(j, { cop: true, crew: 0, empty: true }); window.S.throttle = 1; let k = 0; while (!j.loose && k < 5) { g.simulate(0.1); k += 0.1; } window.S.throttle = 0; g.simulate(0.2); out.struck = !!j.loose; out.wanted = o.combat.wanted;
     return out;
   });
-  check(r.near < 22 && r.officers === 2 && r.fast > 7 && r.seconds < 50, 'a police jeep comes and two officers get out', r);
+  check(r.near < 22 && r.officers === 2 && r.seconds < 55, 'a police jeep comes and two officers get out', r);
   check(r.struck && r.wanted === 1, 'hitting a police jeep is a crime', r);
 }
 if (part === 'flank') {

@@ -156,7 +156,7 @@ def torso(m, kind):
         parts.append(box((0, 0.983, 0.114), (0.045, 0.034, 0.008), m['Trim'], bevel=0.003, segments=1))
         parts.append(loft([(0, 1.447, -0.012, 0.07, 0.066), (0, 1.476, -0.018, 0.061, 0.06)], m['Shirt'], sides=16, per=1, cap=False))
         for s in (1, -1):
-            parts.append(box((s * 0.128, 1.44, -0.008), (0.08, 0.011, 0.045), m['Trim'], bevel=0.003, segments=1, rot=(0, 0, -s * 0.36)))
+            parts.append(box((s * 0.122, 1.421, -0.008), (0.075, 0.011, 0.045), m['Trim'], bevel=0.003, segments=1, rot=(0, 0, -s * 0.42)))
             parts.append(box((s * 0.082, 1.29, 0.11), (0.065, 0.075, 0.01), m['Shirt'], bevel=0.003, segments=1, rot=(-0.05, s * 0.3, 0)))
         parts.append(box((0.08, 1.35, 0.108), (0.035, 0.035, 0.008), m['Trim'], bevel=0.002, segments=1))
     if kind == 'woman':  # shawl over one shoulder
@@ -194,13 +194,13 @@ def limbs(m, kind):
     for s, tag in ((1, 'L'), (-1, 'R')):
         x = s * ARM_X * (0.9 if lady else 1)
         # The sleeve starts inside the chest and turns down over the shoulder.
-        shoulder = [(x - s * 0.1, SHOULDER - 0.026, -0.006, 0.044 * k, 0.054), (x - s * 0.055, SHOULDER - 0.02, -0.003, 0.055 * k, 0.061 * k), (x - s * 0.02, SHOULDER - 0.042, 0, 0.0575 * k, 0.061 * k), (x - s * 0.004, SHOULDER - 0.08, 0, 0.055 * k, 0.059 * k)]
+        shoulder = [(x - s * 0.105, SHOULDER - 0.020, -0.006, 0.036 * k, 0.050), (x - s * 0.062, SHOULDER - 0.026, -0.003, 0.043 * k, 0.054 * k), (x - s * 0.028, SHOULDER - 0.050, 0, 0.047 * k, 0.055 * k), (x - s * 0.010, SHOULDER - 0.090, 0, 0.0475 * k, 0.054 * k)]
         short = kind in ('man', 'police', 'sari')
         if short:
-            out['Arm' + tag] = [loft(shoulder + [(x, SHOULDER - 0.135, 0, 0.0555 * k, 0.0585 * k), (x, SHOULDER - 0.18, 0, 0.0565 * k, 0.0595 * k)], m[sleeve], sides=12, per=2, wrinkle=0.003),
-                                loft([(x, SHOULDER - 0.12, 0, 0.046 * k, 0.049 * k), (x, SHOULDER - 0.18, 0, 0.0455 * k, 0.048 * k), (x, ELBOW + 0.03, 0, 0.038 * k, 0.04 * k), (x, ELBOW - 0.05, 0, 0.0385 * k, 0.041 * k)], m['Skin'], sides=12, per=2)]
+            out['Arm' + tag] = [loft(shoulder + [(x - s * 0.002, SHOULDER - 0.135, 0, 0.050 * k, 0.0545 * k), (x, SHOULDER - 0.19, 0, 0.0525 * k, 0.0565 * k)], m[sleeve], sides=12, per=2, wrinkle=0.003),
+                                loft([(x, SHOULDER - 0.12, 0, 0.038 * k, 0.042 * k), (x, SHOULDER - 0.18, 0, 0.043 * k, 0.046 * k), (x, ELBOW + 0.03, 0, 0.038 * k, 0.04 * k), (x, ELBOW - 0.05, 0, 0.0385 * k, 0.041 * k)], m['Skin'], sides=12, per=2)]
         else:
-            out['Arm' + tag] = [loft(shoulder + [(x, SHOULDER - 0.14, 0, 0.0525 * k, 0.0555 * k), (x, ELBOW + 0.03, 0, 0.046 * k, 0.048 * k), (x, ELBOW - 0.05, 0, 0.045 * k, 0.047 * k)], m[sleeve], sides=12, per=2, wrinkle=0.004)]
+            out['Arm' + tag] = [loft(shoulder + [(x - s * 0.002, SHOULDER - 0.14, 0, 0.0475 * k, 0.0525 * k), (x, ELBOW + 0.03, 0, 0.046 * k, 0.048 * k), (x, ELBOW - 0.05, 0, 0.045 * k, 0.047 * k)], m[sleeve], sides=12, per=2, wrinkle=0.004)]
         fore = [(x, ELBOW + 0.05, 0, 0.038 * k, 0.04 * k), (x, ELBOW - 0.05, 0, 0.0385 * k, 0.041 * k), (x, ELBOW - 0.12, 0, 0.034 * k, 0.036 * k), (x, WRIST + 0.005, 0, 0.0215 * k, 0.0275 * k)] if short else \
                [(x, ELBOW + 0.05, 0, 0.046 * k, 0.048 * k), (x, ELBOW - 0.05, 0, 0.045 * k, 0.047 * k), (x, WRIST + 0.03, 0, 0.035 * k, 0.037 * k), (x, WRIST - 0.002, 0, 0.033 * k, 0.035 * k)]
         out['Fore' + tag] = [loft(fore, m['Skin' if short else sleeve], sides=12, per=2, wrinkle=0 if short else 0.004)] + hand(m, x, s)

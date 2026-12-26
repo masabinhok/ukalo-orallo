@@ -16,7 +16,7 @@ const MAX = 260;
 const SKIN = /* glsl */`
   attribute vec3 aBone; attribute float aSlot; attribute float aRow;
   uniform highp sampler2D uPeople;
-  varying vec4 vCloth; varying vec3 vRest;
+  varying vec4 vCloth; varying vec3 vRest; flat varying float vSlot;
   mat4x3 oneBone( float bone ) {
     int b = int( bone + 0.5 ) * 3, r = int( aRow + 0.5 );
     vec4 x = texelFetch( uPeople, ivec2( b, r ), 0 ), y = texelFetch( uPeople, ivec2( b + 1, r ), 0 ), z = texelFetch( uPeople, ivec2( b + 2, r ), 0 );
@@ -58,7 +58,7 @@ const skinned = (shader, texture) => {
     .replace('#include <common>', `#include <common>\n${SKIN}`)
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize( mat3( personBone() ) * normal );')
     .replace('#include <begin_vertex>', `vec3 transformed = personBone() * vec4( position, 1.0 );
-      vCloth = texelFetch( uPeople, ivec2( ${BONES.length * 3} + int( aSlot + 0.5 ), int( aRow + 0.5 ) ), 0 ); vRest = position;`);
+      vCloth = texelFetch( uPeople, ivec2( ${BONES.length * 3} + int( aSlot + 0.5 ), int( aRow + 0.5 ) ), 0 ); vRest = position; vSlot = aSlot;`);
 };
 
 /** Model files pack coordinates into small numbers between -1 and 1; this writes them out in metres. */
@@ -111,7 +111,7 @@ export class Bodies {
       extend: (shader) => {
         skinned(shader, this.texture);
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\nvarying vec4 vCloth; varying vec3 vRest;')
+          .replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\nvarying vec4 vCloth; varying vec3 vRest; flat varying float vSlot; float personRough;')
           .replace('#include <color_fragment>', `
             // The fourth number is the weave: 0 plain, 1 stripes, 2 checks, 3 a woven cap or border.
             float weave = floor( vCloth.a + 0.5 ), shade = 1.0;
@@ -119,7 +119,46 @@ export class Bodies {
             else if ( weave > 2.5 ) shade = 0.6 + 0.8 * step( 0.5, fract( ( vRest.x + vRest.y ) * 34.0 ) * step( 0.3, fract( ( vRest.x - vRest.y ) * 34.0 ) ) );
             else if ( weave > 1.5 ) shade = 0.62 + 0.3 * step( 0.5, fract( vRest.x * 13.0 ) ) + 0.3 * step( 0.5, fract( vRest.y * 13.0 ) );
             else if ( weave > 0.5 ) shade = 0.6 + 0.6 * step( 0.5, fract( vRest.y * 15.0 ) );
-            if ( weave < 3.5 ) diffuseColor.rgb = vCloth.rgb * mix( 1.0, shade, smoothstep( 40.0, 12.0, length( vViewPosition ) ) );`);
+            if ( weave < 3.5 ) diffuseColor.rgb = vCloth.rgb * mix( 1.0, shade, smoothstep( 40.0, 12.0, length( vViewPosition ) ) );
+            personRough = 0.88;
+            float slot = floor( vSlot + 0.5 ), close = smoothstep( 26.0, 9.0, length( vViewPosition ) );
+            if ( weave < 3.5 && close > 0.0 ) {
+              if ( slot < 0.5 && vRest.y > 1.46 ) {
+                // Faces: warm cheeks and nose, a darker beard line and brows, shade under the chin.
+                float front = smoothstep( 0.03, 0.08, vRest.z );
+                float warm = exp( - pow( ( abs( vRest.x ) - 0.036 ) / 0.02, 2.0 ) - pow( ( vRest.y - 1.572 ) / 0.02, 2.0 ) ) + 0.8 * exp( - pow( vRest.x / 0.014, 2.0 ) - pow( ( vRest.y - 1.578 ) / 0.014, 2.0 ) );
+                float jaw = smoothstep( 1.558, 1.53, vRest.y ) * smoothstep( 1.47, 1.50, vRest.y );
+                float socket = exp( - pow( ( abs( vRest.x ) - 0.031 ) / 0.019, 2.0 ) - pow( ( vRest.y - 1.614 ) / 0.013, 2.0 ) ) * front;
+                diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.16, 0.90, 0.86 ), warm * front * close * 0.8 ) * ( 1.0 - 0.15 * jaw * front * close ) * ( 1.0 - 0.22 * socket * close );
+                diffuseColor.rgb *= 1.0 - 0.30 * smoothstep( 1.49, 1.465, vRest.y ) * close;
+              }
+              if ( slot < 0.5 ) personRough = 0.56; // skin has a soft sheen
+              else if ( slot > 0.5 && slot < 1.5 ) { personRough = 0.42; diffuseColor.rgb *= 0.8 + 0.7 * fract( sin( floor( atan( vRest.x, vRest.z ) * 70.0 ) * 91.7 ) * 437.5 ); if ( vRest.z > 0.066 && vRest.y > 1.598 && vRest.y < 1.6225 ) { diffuseColor.rgb = vec3( 0.022, 0.013, 0.009 ); personRough = 0.12; } }
+              else if ( slot > 3.5 && slot < 4.5 ) personRough = 0.5;
+              else if ( slot > 5.5 && slot < 6.5 && vRest.y > 1.5 ) personRough = 0.12;
+              else if ( slot > 1.5 && slot < 5.5 ) {
+                // Cloth: a fine thread, seams a little darker, dust at the hems.
+                float thread = 0.5 + 0.5 * sin( vRest.x * 900.0 ) * sin( vRest.y * 900.0 );
+                diffuseColor.rgb *= 1.0 - 0.05 * thread * smoothstep( 3.0, 1.2, length( vViewPosition ) );
+                if ( slot > 2.5 && slot < 3.5 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.35 + 0.012, 0.7 * exp( - pow( ( vRest.y - 0.55 ) / 0.16, 2.0 ) ) * smoothstep( 0.0, 0.05, vRest.z ) );
+                diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.22, 0.18, 0.13 ), 0.25 * smoothstep( 0.22, 0.05, vRest.y ) );
+              }
+            }`)
+          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = personRough;')
+          // Folds in the cloth, strongest where a joint bends; drawn as a slope of the surface.
+          .replace('#include <normal_fragment_maps>', `
+            if ( vSlot > 1.5 && vSlot < 3.5 || vSlot > 4.5 && vSlot < 5.5 ) {
+              float near = smoothstep( 22.0, 6.0, length( vViewPosition ) );
+              if ( near > 0.0 && vCloth.a < 3.5 ) {
+                vec3 q = vRest * vec3( 13.0, 21.0, 13.0 );
+                float bend = 0.35 + 0.9 * ( exp( - pow( ( vRest.y - 0.49 ) / 0.12, 2.0 ) ) + exp( - pow( ( vRest.y - 0.14 ) / 0.09, 2.0 ) ) + exp( - pow( ( vRest.y - 1.0 ) / 0.10, 2.0 ) ) + 0.7 * exp( - pow( ( vRest.y - 1.16 ) / 0.08, 2.0 ) ) );
+                float w = sin( q.x * 0.9 + 2.1 * sin( q.y * 0.35 + q.z * 0.6 ) ), h = sin( q.y + 1.7 * w + 1.3 * sin( q.z ) ) + 0.5 * sin( q.y * 2.3 - 2.0 * w + q.x );
+                h *= 0.011 * bend * near;
+                vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition ), r1 = cross( sy, normal ), r2 = cross( normal, sx );
+                float det = dot( sx, r1 );
+                normal = normalize( abs( det ) * normal - sign( det ) * ( dFdx( h ) * r1 + dFdy( h ) * r2 ) );
+              }
+            }`);
       },
     });
     this.depth = new THREE.MeshDepthMaterial();

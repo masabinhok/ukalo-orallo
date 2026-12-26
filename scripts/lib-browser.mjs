@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 import sharp from 'sharp';
 
-export async function openGame({ query = '', width = 1280, height = 720, url } = {}) {
+export async function openGame({ query = '', width = 1280, height = 720, url, phone } = {}) {
   let server;
   if (!url) {
     server = await preview({ preview: { port: 4179, strictPort: false }, logLevel: 'error' });
@@ -13,7 +13,7 @@ export async function openGame({ query = '', width = 1280, height = 720, url } =
   const browser = await chromium.launch(process.env.CHROME
     ? { executablePath: process.env.CHROME, headless: false, args: ['--headless=new', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--mute-audio'], env: { ...process.env, __EGL_VENDOR_LIBRARY_FILENAMES: '/usr/share/glvnd/egl_vendor.d/10_nvidia.json' } }
     : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, ...(phone && { hasTouch: true, isMobile: true, deviceScaleFactor: 2, userAgent: 'Mozilla/5.0 (Linux; Android 15; Phone) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' }) });
   const errors = [];
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());

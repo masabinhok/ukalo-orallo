@@ -60,3 +60,9 @@ Milestone 2 finished on 2026-12-25. Final frame rates at 1080p are in the README
   - [x] Durbar Square: 16 models on their mapped outlines (Taleju, Maju Dega, Kasthamandap, Basantapur tower, Gaddi Baithak and others), steps that can be climbed on foot, brick paving, tiled eaves on the old town, pigeons, no weapons or harm anywhere on the square. `scripts/square-check.mjs`. Intel Low 60 fps at 100 %, RTX 4060 High 60 at 90 %
   - [x] Larger Kathmandu: 6 x 6 km, 112,000 houses, 910 km of streets. The middle 4 km comes first, 20 parts of about 0.33 MB follow as you move. `scripts/tiles-check.mjs`. RTX 4060 High 60 fps at 100 %, no slow frame while parts load. Riding on Intel at Low: 60 fps at 90 %
 - [x] G. Touch controls (`src/ui/touch.js`, `scripts/touch-check.mjs`), a Phone quality that phones get by themselves, pages that fit a phone held sideways, all checks, README. Only tried on a simulated phone
+
+## Milestone 5: driving, models and look (2026-12-26)
+- [x] Tyre model, gears, tight turns, measured by handling-check
+- [x] Supercar, superbike, detailed jeep, renewed motorbike
+- [x] Painted houses, Nepali signs, awnings, prayer flags, Himalaya skyline
+- [ ] Taxi, microbus, truck and scooter still have their older models

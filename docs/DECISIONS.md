@@ -76,3 +76,7 @@
 - 2026-12-26 — On a phone held sideways the vehicle's bars and the route line are left out, so that the start button and the map credits stay on the screen.
 - 2026-12-26 — Medium draws two shadow layers instead of three and plants a little less far, because Nagarkot, Thorong La and the BP Highway sat at the lowest resolution on the Intel chip.
 - 2026-12-26 — Errors in the game itself no longer blame the connection; only failed downloads do.
+- 2026-12-26 — Owner asked for realistic driving: cars have a tyre model per axle, bikes keep the lean model, and the throttle eases off by itself in tight turns, so a U-turn takes 6–15 m. Braking in corners stays calm.
+- 2026-12-26 — Supercar and superbike are invented designs, selectable in the menu and now and then parked in the city.
+- 2026-12-26 — The Himalaya is rendered from Copernicus data and drawn 1.45 times higher than in reality, so that it shows above the hills.
+- 2026-12-26 — Stay in the browser: the richer city holds 58–60 fps on both graphics chips.

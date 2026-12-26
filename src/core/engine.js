@@ -33,7 +33,7 @@ export class Engine {
     this.exposure = 1;
     this.steady = true;
     this.scale = 1;
-    this.pace = { time: 0, frames: 0, calm: 0, ceiling: 1 };
+    this.pace = { time: 0, frames: 0, calm: 0, ceiling: 1, wait: 8 };
     this.setQuality(qualityName);
     addEventListener('resize', () => this.resize());
   }
@@ -43,6 +43,7 @@ export class Engine {
     this.composer?.dispose();
     this.scale = 1;
     this.pace.ceiling = 1;
+    this.pace.wait = 8;
     this.#buildComposer();
     this.resize();
   }
@@ -105,11 +106,17 @@ export class Engine {
       p.ceiling = this.scale - 0.1; // do not climb back to a size that was too slow
       this.scale = Math.max(0.6, this.scale - (ms > 25 ? 0.2 : 0.1));
       p.calm = 0;
+      if (p.tried) p.wait = Math.min(120, p.wait * 2); // the larger size was too much: wait longer before the next attempt
+      p.tried = false;
       this.resize();
     } else if (ms < 17.2 && this.scale + 0.1 <= p.ceiling + 1e-3 && ++p.calm > 5) {
       this.scale += 0.1;
       p.calm = 0;
       this.resize();
+    } else if (ms < 17.2 && p.ceiling < 1 && this.scale + 0.1 > p.ceiling + 1e-3 && ++p.calm > p.wait) {
+      // One slow second, such as while loading, must not keep the picture coarse for the whole ride.
+      p.ceiling = Math.min(1, p.ceiling + 0.1);
+      p.tried = true;
     }
   }
 
